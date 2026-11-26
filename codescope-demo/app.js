@@ -1,9 +1,8 @@
 import { renderIcon } from './ui/icons.js';
 import { renderAnalysisChanges, formatAnalysisDate } from './ui/analysis-controls.js';
+import { renderNewAnalysisFormContent } from './ui/new-analysis.js';
 import { renderSourcePreview } from './ui/source-preview.js';
-import {
-  renderEmptyDemoView, renderEmptyProjectWorkspace, renderProjectLoadError,
-} from './views/workspace.js';
+import { renderEmptyProjectWorkspace, renderProjectLoadError } from './views/workspace.js';
 import {
   renderDirectoriesView,
   renderDirectoryTree,
@@ -46,7 +45,10 @@ document.querySelectorAll('[data-icon]').forEach((element) => {
 });
 
 const isDemo = document.documentElement.hasAttribute('data-demo');
+// Request the snapshot paired with this exported copy of the app.
+const demoSnapshotUrl = `./project.json${new URL(import.meta.url).search}`;
 let demoExcerpts;
+let demoSourceFiles;
 let data;
 let expanded = new Set(['']);
 let query = '';
@@ -70,12 +72,9 @@ let deletingNode = false;
 let deletingProject = false;
 let renamingProject = false;
 let analysisActionPending = false;
-const flowDrafts = new Map();
-const architectureDrafts = new Map();
-const nounsDrafts = new Map();
-const areasDrafts = new Map();
-const sequenceDrafts = new Map();
-const presentationDrafts = new Map();
+const analysisDrafts = new Map();
+const newAnalysisDialog = selectElement('#new-analysis-dialog');
+const newAnalysisForm = selectElement('#new-analysis-form');
 const presentationSlides = new Map();
 const modificationDrafts = new Map();
 const projectTabs = [
@@ -90,14 +89,6 @@ const projectTabs = [
   'presentations',
   'all',
 ];
-const analysisForms = {
-  'flow-form': { action: 'flows', field: 'feature', drafts: flowDrafts },
-  'architecture-form': { action: 'architecture', field: 'question', drafts: architectureDrafts },
-  'sequence-form': { action: 'sequences', field: 'question', drafts: sequenceDrafts },
-  'areas-form': { action: 'areas', field: 'scope', drafts: areasDrafts },
-  'nouns-form': { action: 'nouns', field: 'scope', drafts: nounsDrafts },
-  'presentation-form': { action: 'presentations', field: 'topic', drafts: presentationDrafts },
-};
 const jobTypeLabels = {
   initial: 'Directories + architecture',
   directories: 'Directories',
@@ -173,7 +164,7 @@ function currentAskContext() {
   };
 }
 
-const ask = isDemo ? null : setupAsk(currentAskContext, openSource, dialogStack);
+const ask = setupAsk(currentAskContext, openSource, dialogStack, blockDemoAction);
 
 // Return every node in the browser's directory tree.
 function flattenTree(node) {
@@ -222,8 +213,7 @@ function currentRoute() {
 async function navigate(url, replace = false) {
   if (replace) history.replaceState(null, '', url);
   else if (url !== currentRouteLocation()) history.pushState(null, '', url);
-  if (isDemo) render();
-  else await loadCurrentProject();
+  await loadCurrentProject();
   if (currentRoute().tab === 'areas')
     selectElement('.area-breadcrumb [aria-current="page"]')?.focus({ preventScroll: true });
 }
@@ -231,6 +221,7 @@ async function navigate(url, replace = false) {
 // Apply the chosen theme and remember the browser preference.
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
+  syncPresentationDownloadTheme();
   selectElement('#theme-toggle').innerHTML = renderIcon(theme === 'dark' ? 'sun' : 'moon');
   selectElement('#theme-toggle').setAttribute(
     'aria-label',
@@ -342,15 +333,25 @@ function selectedPresentationIndex(deck) {
   return Math.min(presentationSlides.get(`${data.id}:${deck.id}`) || 0, deck.slides.length - 1);
 }
 
-// Render a topic composer and the selected presentation's current HTML slide.
+// Keep the portable deck in the theme currently shown in the workspace.
+function syncPresentationDownloadTheme() {
+  const link = selectElement('#presentation-html-download');
+  if (!link) return;
+
+  const url = new URL(link.href);
+  url.searchParams.set('theme', document.documentElement.dataset.theme);
+  link.search = url.search;
+}
+
+// Render the selected presentation at its current slide.
 function renderPresentations() {
   const deck = getSelectedPresentation();
   selectElement('#view').innerHTML = renderPresentationsView(data, deck, {
-    draft: presentationDrafts.get(data.id) || '',
     projectUrl,
     actionsBusy: isAnalysisBusy(),
     slideIndex: deck ? selectedPresentationIndex(deck) : 0,
   });
+  syncPresentationDownloadTheme();
 }
 
 // Change only the slide and its supporting UI so fullscreen survives navigation.
@@ -411,7 +412,6 @@ function renderFlows() {
       (flow) => flow.id === currentRoute().selection,
     ) || data.flows[0];
   selectElement('#view').innerHTML = renderFlowsView(data, selected, {
-    draft: getAnalysisRequest('flows', flowDrafts),
     detailState,
     projectUrl,
     actionsBusy: isAnalysisBusy(),
@@ -456,14 +456,6 @@ function isAnalysisBusy() {
   return analysisActionPending || ['queued', 'running'].includes(data?.job?.status);
 }
 
-// Prefer an explicit draft, including an empty one, over the generated suggestion.
-function getAnalysisRequest(kind, drafts) {
-  if (drafts.has(data.id)) return drafts.get(data.id);
-  const suggestion = data.nextPrompts?.[kind];
-
-  return typeof suggestion === 'string' ? suggestion : '';
-}
-
 // Resolve a saved map independently of its selected nested area.
 function getSelectedAreasAnalysis() {
   const id = currentRoute().selection.split('/')[0];
@@ -478,7 +470,6 @@ function getSelectedAreasAnalysis() {
 // Render only the selected map level while keeping its hierarchy in the URL.
 function renderAreas() {
   selectElement('#view').innerHTML = renderAreasView(data, getSelectedAreasAnalysis(), {
-    draft: areasDrafts.get(data.id) || '',
     areaId: currentRoute().selection.split('/')[1] || '',
     projectUrl,
     actionsBusy: isAnalysisBusy(),
@@ -521,10 +512,9 @@ function openNounDetails(id) {
   if (!dialog.open) dialog.showModal();
 }
 
-// Render nouns using the selected result and the current request draft.
+// Render the selected noun inventory and its saved scopes.
 function renderNouns() {
   selectElement('#view').innerHTML = renderNounsView(data, getSelectedNounsAnalysis(), {
-    draft: getAnalysisRequest('nouns', nounsDrafts),
     projectUrl,
     actionsBusy: isAnalysisBusy(),
   });
@@ -621,7 +611,6 @@ function stepSequenceMessage(direction) {
 function renderSequences() {
   const selected = getSelectedSequence();
   selectElement('#view').innerHTML = renderSequencesView(data, selected, {
-    draft: getAnalysisRequest('sequences', sequenceDrafts),
     projectUrl,
     actionsBusy: isAnalysisBusy(),
   });
@@ -680,7 +669,6 @@ function drawGraphEdges() {
 function renderArchitecture() {
   const graph = getSelectedArchitecture();
   selectElement('#view').innerHTML = renderArchitectureView(data, graph, {
-    draft: getAnalysisRequest('architecture', architectureDrafts),
     projectUrl,
     actionsBusy: isAnalysisBusy(),
   });
@@ -872,15 +860,7 @@ function render() {
     else selectElement(`#tab-${name}`).removeAttribute('aria-current');
   }
 
-  const savedAnalyses = {
-    flows: data.flows, architecture: data.architectures, areas: data.areaAnalyses,
-    nouns: data.nounAnalyses, sequences: data.sequences, endpoints: data.endpointAnalyses,
-    presentations: data.presentations,
-  };
-  if (isDemo && savedAnalyses[tab]?.length === 0) {
-    const label = selectElement(`#tab-${tab}`).textContent.replace(/\d+/g, '').trim();
-    selectElement('#view').innerHTML = renderEmptyDemoView(label);
-  } else if (tab === 'flows') renderFlows();
+  if (tab === 'flows') renderFlows();
   else if (tab === 'architecture') renderArchitecture();
   else if (tab === 'areas') renderAreas();
   else if (tab === 'nouns') renderNouns();
@@ -898,13 +878,24 @@ function render() {
   } else if (tab === 'all') renderAllAnalyses();
   else renderDirectories();
   if (isDemo) updateDemoSourceControls(selectElement('#view'));
-  ask?.refresh();
+  ask.refresh();
+}
+
+// Stop a local operation at its point of execution while keeping the visitor's form open.
+function blockDemoAction() {
+  if (!isDemo) return false;
+  selectElement('#demo-notice-dialog').showModal();
+  return true;
 }
 
 // Fetch JSON and surface API errors as readable exceptions.
 async function fetchJson(url, options) {
-  if (isDemo && url !== './project.json') throw new Error('Available in the local app.');
+  if (isDemo) {
+    const asset = url === demoSnapshotUrl || /^\.\/sources\/[a-f0-9]{64}\.json$/.test(url);
+    if (!asset || options) throw new Error('Available in the local app.');
+  }
   const response = await fetch(url, options);
+  if (isDemo && !response.ok) throw new Error('Could not load the exported file.');
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || 'Could not load the project.');
 
@@ -1185,9 +1176,12 @@ function renderProjectPicker() {
   if (data) selectElement('#project-picker').value = data.id;
 }
 
-// Load the current project, reject stale responses, and poll active jobs.
+// Render the static snapshot or load the current local project and poll active jobs.
 async function loadCurrentProject({ quiet = false } = {}) {
   if (deletingProject) return;
+  if (newAnalysisDialog.open && newAnalysisDialog.dataset.route !== currentRouteLocation())
+    newAnalysisDialog.close();
+  if (isDemo) return render();
   clearTimeout(pollTimer);
   const sequence = ++loadSequence;
   const id = currentRoute().id;
@@ -1284,8 +1278,9 @@ function confirmProjectDeletion() {
     'This cannot be undone.';
   selectElement('#action-usage').textContent =
     'Any queued or running analysis for this project will be stopped.';
-  selectElement('#action-result').textContent =
-    `Your source directory stays in place: ${data.root}.`;
+  selectElement('#action-result').textContent = data.root
+    ? `Your source directory stays in place: ${data.root}.`
+    : 'Your source directory stays in place.';
   selectElement('#confirm-action').textContent = 'Yes, delete project';
   selectElement('#confirm-action').className = 'button danger';
   dialog.returnValue = '';
@@ -1333,7 +1328,7 @@ function confirmAnalysisDeletion(title) {
     'Your other analyses and source files stay in place.';
   selectElement('#action-result').textContent = 'You can run a new analysis later.';
   selectElement('#confirm-action').textContent = 'Delete analysis';
-  selectElement('#confirm-action').className = 'button danger';
+  selectElement('#confirm-action').className = 'button danger delete-analysis-confirm';
   dialog.returnValue = '';
 
   return new Promise(
@@ -1349,6 +1344,76 @@ function confirmAnalysisDeletion(title) {
 // Build the endpoint for one saved analysis rather than starting a new result.
 function analysisActionUrl(projectId, kind, id, action) {
   return `/api/projects/${projectId}/analyses/${kind}/${encodeURIComponent(id)}/${action}`;
+}
+
+// Restore this project's draft or suggested prompt in the shared creation dialog.
+function openNewAnalysisDialog(kind) {
+  const { id, tab } = currentRoute();
+  if (!data || deletingProject || isAnalysisBusy() || newAnalysisDialog.open ||
+    id !== data.id || tab !== kind) return;
+
+  if (!analysisDrafts.has(id)) analysisDrafts.set(id, new Map());
+  const drafts = analysisDrafts.get(id);
+  const suggestion = data.nextPrompts?.[kind];
+  newAnalysisForm.innerHTML = renderNewAnalysisFormContent(kind, data.name);
+  const input = newAnalysisForm.querySelector('textarea');
+  input.value = drafts.get(kind) ?? (typeof suggestion === 'string' ? suggestion : '');
+
+  // Keep deliberate edits, including an emptied suggestion, when the dialog is dismissed.
+  input.addEventListener('input', () => {
+    drafts.set(kind, input.value);
+    input.setCustomValidity('');
+    selectElement('#new-analysis-error').textContent = '';
+  });
+  newAnalysisDialog.dataset.route = currentRouteLocation();
+  newAnalysisDialog.showModal();
+}
+
+// Start the requested analysis and hand the accepted job to the existing progress view.
+async function submitNewAnalysis(event) {
+  event.preventDefault();
+  const { id, tab } = currentRoute();
+  if (!newAnalysisDialog.open || newAnalysisDialog.dataset.route !== currentRouteLocation() ||
+    data?.id !== id || deletingProject || isAnalysisBusy()) return;
+
+  const input = newAnalysisForm.querySelector('textarea');
+  const prompt = input.value.trim();
+  if (input.required && !prompt) {
+    input.setCustomValidity('Enter a request before starting the analysis.');
+    input.reportValidity();
+    return;
+  }
+  if (blockDemoAction()) return;
+
+  const button = newAnalysisForm.querySelector('[type="submit"]');
+  const label = button.textContent;
+  const errorMessage = selectElement('#new-analysis-error');
+  errorMessage.textContent = '';
+  analysisActionPending = true;
+  input.readOnly = true;
+  button.disabled = true;
+  button.textContent = 'Starting…';
+
+  try {
+    const job = await postJson(projectApiUrl(tab), { [input.name]: prompt });
+    analysisDrafts.get(id)?.delete(tab);
+    if (data?.id !== id || currentRoute().id !== id) return;
+    data.job = job;
+    newAnalysisDialog.close();
+    renderJob();
+  } catch (error) {
+    if (newAnalysisDialog.open) errorMessage.textContent = error.message;
+    else if (currentRoute().id === id) showError(error.message);
+    return;
+  } finally {
+    analysisActionPending = false;
+    input.readOnly = false;
+    button.disabled = false;
+    button.textContent = label;
+    if (data && data.id === currentRoute().id) render();
+  }
+
+  await loadCurrentProject();
 }
 
 // Collect a modification request while preserving an unsent draft for this result.
@@ -1389,6 +1454,7 @@ async function runAnalysisAction(action, kind, id) {
     ['queued', 'running'].includes(data.job?.status)
   )
     return;
+  if (!['modify', 'delete'].includes(action) && blockDemoAction()) return;
   const projectId = data.id;
   const pathname = currentRouteLocation();
   analysisActionPending = true;
@@ -1433,7 +1499,7 @@ async function runAction(action) {
 
   try {
     if (action === 'delete' && !(await confirmProjectDeletion())) return;
-    if (data?.id !== projectId) return;
+    if (data?.id !== projectId || blockDemoAction()) return;
     if (action === 'delete') {
       await deleteCurrentProject(projectId);
 
@@ -1494,12 +1560,7 @@ async function deleteCurrentProject(id) {
 
   try {
     await postJson(`/api/projects/${id}/delete`);
-    flowDrafts.delete(id);
-    architectureDrafts.delete(id);
-    nounsDrafts.delete(id);
-    areasDrafts.delete(id);
-    sequenceDrafts.delete(id);
-    presentationDrafts.delete(id);
+    analysisDrafts.delete(id);
     await loadProjects();
     if (currentRoute().id === id) {
       ++sourceRequest;
@@ -1536,7 +1597,7 @@ function renderEmptyWorkspace() {
   ++loadSequence;
   ++sourceRequest;
   data = undefined;
-  ask?.refresh();
+  ask.refresh();
   diagramObserver?.disconnect();
   diagramObserver = undefined;
   document.title = 'CodeScope · Understand your projects';
@@ -1642,6 +1703,7 @@ async function saveProjectName(event) {
   const dialog = selectElement('#rename-project-dialog');
   const id = dialog.dataset.projectId;
   if (renamingProject || deletingProject || !data || data.id !== id) return;
+  if (blockDemoAction()) return;
   const button = selectElement('#save-project-name');
   renamingProject = true;
   button.disabled = true;
@@ -1670,6 +1732,7 @@ async function saveProjectName(event) {
 async function showAddProject() {
   selectElement('#project-form-error').textContent = '';
   selectElement('#project-dialog').showModal();
+  if (isDemo) return;
 
   try {
     const state = await fetchJson('/api/runner');
@@ -1682,7 +1745,7 @@ async function showAddProject() {
 
 // Open the native folder picker while preserving cancellation and manual entry.
 async function browseProjectDirectory() {
-  if (directoryPickerRequest) return;
+  if (directoryPickerRequest || blockDemoAction()) return;
   const controller = new AbortController();
   directoryPickerRequest = controller;
   const button = selectElement('#browse-directory');
@@ -1773,15 +1836,13 @@ async function initializeApp() {
 
 // Load the exported display data once, including on a direct link to a saved result.
 async function initializeDemo() {
-  const snapshot = await fetchJson('./project.json');
+  const snapshot = await fetchJson(demoSnapshotUrl);
   data = snapshot.project;
-  demoExcerpts = snapshot.excerpts;
+  demoExcerpts = snapshot.excerpts || {};
+  demoSourceFiles = new Map(Object.entries(snapshot.sourceFiles || {}));
   projects = [data];
   renderProjectPicker();
   selectElement('.demo-label').hidden = false;
-  const launcher = selectElement('#ask-launcher');
-  launcher.title = 'Ask is available in the local app';
-  launcher.setAttribute('aria-label', launcher.title);
   const populated = data.architectures.filter(
     // Empty diagrams have no components for a visitor to explore.
     (graph) => graph.nodes.length,
@@ -1811,13 +1872,15 @@ function findDemoExcerpts(path, line) {
 // Mark unpublished sources where their controls appear, including inside detail dialogs.
 function updateDemoSourceControls(container) {
   for (const control of container.querySelectorAll('[data-source]')) {
-    if (findDemoExcerpts(control.dataset.source, control.dataset.line).length) {
-      control.title = control.classList.contains('stale-source')
-        ? 'File changed since analysis. View exported excerpt.'
-        : 'View exported source excerpt';
+    const { source, line } = control.dataset;
+    const fullFile = demoSourceFiles.has(source);
+    if (fullFile || findDemoExcerpts(source, line).length) {
+      const stale = control.classList.contains('stale-source')
+        ? 'File changed since analysis. ' : '';
+      control.title = stale + (fullFile ? 'View exported source file' : 'View exported excerpt');
     } else {
       control.disabled = true;
-      control.title = 'Source excerpt omitted from this demo';
+      control.title = 'Source omitted from this demo';
     }
   }
 }
@@ -1830,7 +1893,8 @@ async function openSource(path, line, symbol = '', endLine = line, stale = false
   selectElement('#source-title').textContent = `/${path.replace(/^\/+/, '')}`;
   const finalLine = Math.max(targetLine, Number(endLine) || targetLine);
   const sourceLabel = symbol.endsWith('()') || symbol.includes(' ') ? symbol : `${symbol}()`;
-  if (isDemo) {
+  const sourceHash = demoSourceFiles?.get(path);
+  if (isDemo && !sourceHash) {
     const excerpts = findDemoExcerpts(path, line);
     if (!excerpts.length) return;
     const context = ['Exported source excerpt'];
@@ -1845,16 +1909,20 @@ async function openSource(path, line, symbol = '', endLine = line, stale = false
     selectElement(`#source-line-${targetLine}`)?.scrollIntoView({ block: 'center' });
     return;
   }
-  selectElement('#source-context').textContent = symbol
-    ? `${sourceLabel} · line ${targetLine} · Current local source`
-    : 'Current local source · Read-only preview';
+  const origin = isDemo ? 'Exported source file' : 'Current local source';
+  const context = symbol ? `${sourceLabel} · line ${targetLine} · ${origin}`
+    : `${origin} · Read-only preview`;
+  selectElement('#source-context').textContent = isDemo && stale
+    ? `${context} · File changed since analysis` : context;
   selectElement('#source-body').innerHTML = /* HTML */ `
     <div class="loading">Loading source…</div>
   `;
   if (!dialog.open) dialog.showModal();
 
   try {
-    const result = await fetchJson(`${projectApiUrl('source')}?path=${encodeURIComponent(path)}`);
+    const url = isDemo ? `./sources/${sourceHash}.json`
+      : `${projectApiUrl('source')}?path=${encodeURIComponent(path)}`;
+    const result = await fetchJson(url);
     if (requestId !== sourceRequest || !dialog.open) return;
     const lines = result.content.split('\n');
     selectElement('#source-body').innerHTML = renderSourcePreview(lines, targetLine, finalLine);
@@ -1894,7 +1962,9 @@ document.addEventListener('click', (event) => {
   const menuAction = event.target.closest('[data-analysis-action]');
   if (menuAction) {
     if (menuAction.disabled) return;
-    menuAction.closest('details').open = false;
+    const menu = menuAction.closest('details');
+    menu.open = false;
+    menu.querySelector('summary').focus({ preventScroll: true });
     runAnalysisAction(
       menuAction.dataset.analysisAction,
       menuAction.dataset.analysisKind,
@@ -1907,6 +1977,12 @@ document.addEventListener('click', (event) => {
   document.querySelectorAll('.actions-dropdown[open]').forEach((menu) => {
     if (!menu.contains(event.target)) menu.open = false;
   });
+
+  const newAnalysis = event.target.closest('[data-new-analysis]');
+  if (newAnalysis) {
+    openNewAnalysisDialog(newAnalysis.dataset.newAnalysis);
+    return;
+  }
 
   const nounButton = event.target.closest('[data-noun]');
   if (nounButton) {
@@ -1961,6 +2037,7 @@ document.addEventListener('click', (event) => {
   }
 
   if (event.target.closest('[data-scan-refresh]')) {
+    if (blockDemoAction()) return;
     const button = event.target.closest('[data-scan-refresh]');
     button.disabled = true;
     button.textContent = 'Scanning…';
@@ -2266,7 +2343,7 @@ selectElement('#project-picker').addEventListener('change', (event) =>
 // Register the entered project and open its directory view.
 selectElement('#project-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (directoryPickerRequest) return;
+  if (directoryPickerRequest || blockDemoAction()) return;
   const button = selectElement('#submit-project');
   button.disabled = true;
   selectElement('#project-form-error').textContent = '';
@@ -2286,48 +2363,30 @@ selectElement('#project-form').addEventListener('submit', async (event) => {
     button.disabled = false;
   }
 });
-// Remember unsent analysis requests per project.
-document.addEventListener('input', (event) => {
-  if (event.target.id === 'flow-feature') flowDrafts.set(data.id, event.target.value);
-  if (event.target.id === 'architecture-question')
-    architectureDrafts.set(data.id, event.target.value);
-  if (event.target.id === 'sequence-question') sequenceDrafts.set(data.id, event.target.value);
-  if (event.target.id === 'areas-scope') areasDrafts.set(data.id, event.target.value);
-  if (event.target.id === 'nouns-scope') nounsDrafts.set(data.id, event.target.value);
-  if (event.target.id === 'presentation-topic')
-    presentationDrafts.set(data.id, event.target.value);
-});
-// Submit an independent analysis request and display validation failures.
-document.addEventListener('submit', async (event) => {
-  const form = analysisForms[event.target.id];
-  if (!form || deletingProject || !data) return;
-  event.preventDefault();
-  const projectId = data.id;
-  const feature = event.target.querySelector('textarea').value.trim();
-  if (!feature && !['nouns', 'areas'].includes(form.action)) return;
-  event.target.querySelector('button').disabled = true;
 
-  try {
-    const job = await postJson(`/api/projects/${projectId}/${form.action}`, {
-      [form.field]: feature,
-    });
-    form.drafts.delete(projectId);
-    if (data?.id === projectId) {
-      data.job = job;
-      await loadCurrentProject();
-    }
-  } catch (error) {
-    if (event.target.isConnected) {
-      event.target.querySelector('.flow-error').textContent = error.message;
-      event.target.querySelector('button').disabled = false;
-    }
-  }
+// Submit the shared form to the current analysis endpoint.
+newAnalysisForm.addEventListener('submit', submitNewAnalysis);
+
+// Keep native confirmation dialogs open when their accepted action needs the local app.
+document.addEventListener('submit', (event) => {
+  if (!event.defaultPrevented && event.submitter?.hasAttribute('data-local-confirm') &&
+    blockDemoAction()) event.preventDefault();
 });
+
+// Dismiss the new-analysis form from either close control or its backdrop.
+newAnalysisDialog.addEventListener('click', (event) => {
+  if (event.target === newAnalysisDialog || event.target.closest('[data-close-new-analysis]'))
+    newAnalysisDialog.close();
+});
+
+// Return focus to the current trigger even if the project view refreshed behind the dialog.
+newAnalysisDialog.addEventListener('close', () => {
+  if (!newAnalysisDialog.open && newAnalysisDialog.dataset.route === currentRouteLocation())
+    selectElement('[data-new-analysis]:enabled')?.focus({ preventScroll: true });
+});
+
 // Restore the current project view after browser history navigation.
-window.addEventListener('popstate', () => {
-  if (isDemo) render();
-  else loadCurrentProject();
-});
+window.addEventListener('popstate', () => loadCurrentProject());
 
 // Navigate slides only when a presentation is visible and no text field or dialog owns input.
 document.addEventListener('keydown', (event) => {
@@ -2366,18 +2425,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (
     event.key === '/' &&
-    !selectElement('#source-dialog').open &&
-    !selectElement('#job-prompts-dialog').open &&
-    !selectElement('#project-dialog').open &&
-    !selectElement('#settings-dialog').open &&
-    !selectElement('#project-info-dialog').open &&
-    !selectElement('#rename-project-dialog').open &&
-    !selectElement('#action-dialog').open &&
-    !selectElement('#modify-analysis-dialog').open &&
-    !selectElement('#node-dialog').open &&
-    !selectElement('#noun-details-dialog').open &&
-    !selectElement('#sequence-details-dialog').open &&
-    !selectElement('#analysis-changes-dialog').open &&
+    !document.querySelector('dialog[open]') &&
     !['INPUT', 'TEXTAREA'].includes(event.target.tagName) &&
     selectElement('#directory-search')
   ) {
