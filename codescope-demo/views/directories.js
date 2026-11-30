@@ -1,6 +1,6 @@
 import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
-import { renderSourceButton, renderSourceDisclosure } from '../ui/source-links.js';
+import { renderSourceDisclosure } from '../ui/source-links.js';
 import { renderAnalysisControls, renderAnalysisFreshness } from '../ui/analysis-controls.js';
 
 // Match a directory or any descendant against the search query.
@@ -73,13 +73,13 @@ export function renderDirectoryTree(node, selected, options, depth = 0) {
 
 // Render a subdirectory card with its description and file count.
 function renderDirectoryCard(child, directoryUrl) {
-  const slash = '<span class="slash">/</span>';
+  const SLASH = '<span class="slash">/</span>';
 
   return /* HTML */ `
     <a class="folder-card" href="${directoryUrl(child.path)}">
       <div class="folder-card-top">
         ${renderIcon('folder')}
-        <strong>${escape(child.name)}${slash}</strong>
+        <strong>${escape(child.name)}${SLASH}</strong>
         <span class="kind">${escape(child.kind)}</span>
         ${renderIcon('arrow')}
       </div>
@@ -226,7 +226,11 @@ function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actio
         ? /* HTML */ `
             <div class="entrypoint">
               <span>${renderIcon('arrow')} START READING</span>
-              ${renderSourceButton({ path: node.entry }, node.entry)}
+              <button class="source-link" type="button" data-source="${escape(node.entry)}">
+                ${renderIcon('code')}
+                <span>${escape(node.entry)}</span>
+                ${renderIcon('arrow')}
+              </button>
             </div>
           `
         : ''

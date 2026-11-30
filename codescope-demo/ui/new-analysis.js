@@ -1,6 +1,6 @@
 import { escapeHtml as escape } from '../content.js';
 
-const analysisRequests = {
+const ANALYSIS_REQUESTS = {
   architecture: {
     title: 'New architecture diagram',
     field: 'question',
@@ -54,7 +54,7 @@ export function renderNewAnalysisButton(kind, busy) {
       aria-controls="new-analysis-dialog"
       ${busy ? 'disabled' : ''}
     >
-      <span aria-hidden="true">+</span> ${analysisRequests[kind].title}
+      <span aria-hidden="true">+</span> ${ANALYSIS_REQUESTS[kind].title}
     </button>
   `;
 }
@@ -71,7 +71,7 @@ export function renderSavedAnalysisListHeader(kind, count, busy) {
 
 // Render the shared dialog controls with the field expected by this analysis endpoint.
 export function renderNewAnalysisFormContent(kind, projectName) {
-  const { title, field, label, placeholder, submit } = analysisRequests[kind];
+  const { title, field, label, placeholder, submit } = ANALYSIS_REQUESTS[kind];
   const optional = field === 'scope';
 
   return /* HTML */ `

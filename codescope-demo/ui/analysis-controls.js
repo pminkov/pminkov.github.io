@@ -154,7 +154,7 @@ export function renderAnalysisMenu(kind, id, { busy, hasDirectoryAnalysis = true
 
 // Render changed paths with the existing comparison reason badges.
 export function renderAnalysisChanges(paths, review) {
-  const changeTypes = {
+  const CHANGE_TYPES = {
     added: 'Added',
     modified: 'Modified',
     removed: 'Removed',
@@ -166,8 +166,8 @@ export function renderAnalysisChanges(paths, review) {
       // Keep badge styles limited to the known comparison reasons.
       (path) => {
         const reason = review.fileChanges?.[path];
-        const status = Object.hasOwn(changeTypes, reason) ? reason : 'changed';
-        const label = changeTypes[status];
+        const status = Object.hasOwn(CHANGE_TYPES, reason) ? reason : 'changed';
+        const label = CHANGE_TYPES[status];
 
         return /* HTML */ `
           <li>

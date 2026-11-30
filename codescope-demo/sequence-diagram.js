@@ -184,11 +184,11 @@ function renderTextLines(lines, x, y, className) {
 // Draw ordered interactions with lifelines, response arrows, and self calls.
 export function renderSequenceDiagram(analysis) {
   if (!analysis.participants.length) return '';
-  const spacing = 220;
-  const width = analysis.participants.length * spacing + 120;
+  const SPACING = 220;
+  const width = analysis.participants.length * SPACING + 120;
   const participants = analysis.participants.map(
     // Share label wrapping and column positions between headers and lifelines.
-    (participant, index) => ({ ...participant, x: 120 + index * spacing,
+    (participant, index) => ({ ...participant, x: 120 + index * SPACING,
       lines: wrapLabel(participant.name, 23) }),
   );
   const headerHeight = Math.max(36, ...participants.map(

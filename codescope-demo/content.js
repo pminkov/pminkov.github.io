@@ -11,11 +11,11 @@ export const escapeHtml = (value = '') =>
 // Render supported inline code and emphasis while escaping all other text.
 export function formatText(value = '') {
   const text = String(value);
-  const tokens = /`([^`\r\n]+)`|\*\*([^*\r\n]+)\*\*/g;
+  const TOKENS = /`([^`\r\n]+)`|\*\*([^*\r\n]+)\*\*/g;
   let html = '';
   let position = 0;
 
-  for (const match of text.matchAll(tokens)) {
+  for (const match of text.matchAll(TOKENS)) {
     html += escapeHtml(text.slice(position, match.index));
     html +=
       match[1] !== undefined

@@ -44,10 +44,10 @@ document.querySelectorAll('[data-icon]').forEach((element) => {
   element.innerHTML = renderIcon(element.dataset.icon);
 });
 
-const isDemo = document.documentElement.hasAttribute('data-demo');
+const IS_DEMO = document.documentElement.hasAttribute('data-demo');
 // Request the snapshot paired with this exported copy of the app.
-const demoSnapshotUrl = `./project.json${new URL(import.meta.url).search}`;
-let demoExcerpts;
+const DEMO_SNAPSHOT_URL = `./project.json${new URL(import.meta.url).search}`;
+let demoCitations;
 let demoSourceFiles;
 let data;
 let expanded = new Set(['']);
@@ -77,7 +77,7 @@ const newAnalysisDialog = selectElement('#new-analysis-dialog');
 const newAnalysisForm = selectElement('#new-analysis-form');
 const presentationSlides = new Map();
 const modificationDrafts = new Map();
-const projectTabs = [
+const PROJECT_TABS = [
   'directories',
   'code-scan',
   'architecture',
@@ -89,7 +89,7 @@ const projectTabs = [
   'presentations',
   'all',
 ];
-const jobTypeLabels = {
+const JOB_TYPE_LABELS = {
   initial: 'Directories + architecture',
   directories: 'Directories',
   architecture: 'Architecture',
@@ -100,7 +100,7 @@ const jobTypeLabels = {
   endpoints: 'Endpoints',
   presentation: 'Presentation',
 };
-const jobTabs = { flow: 'flows', sequence: 'sequences', presentation: 'presentations' };
+const JOB_TABS = { flow: 'flows', sequence: 'sequences', presentation: 'presentations' };
 const dialogStack = setupDialogStack();
 
 // Describe the actual selected result, including the UI's default selections.
@@ -132,7 +132,7 @@ function currentAskContext() {
         // Code Scan defaults to its first directory containing source files.
         (directory) => directory.path === selection,
       ) || data.codeScan?.directories[0];
-  const labels = {
+  const LABELS = {
     directories: 'Directories',
     'code-scan': 'Code Scan',
     architecture: 'Architecture',
@@ -150,10 +150,10 @@ function currentAskContext() {
     // Keep Ask focused on the same responsibility as the visible drill-down level.
     (entry) => entry.id === selection.split('/')[1],
   ) : null;
-  const title = selected?.title || selected?.path || labels[tab];
+  const title = selected?.title || selected?.path || LABELS[tab];
 
-  const contextLabel = `${data.name} · ${labels[tab]}`;
-  const selectionLabel = title !== labels[tab] ? ` · ${title}` : '';
+  const contextLabel = `${data.name} · ${LABELS[tab]}`;
+  const selectionLabel = title !== LABELS[tab] ? ` · ${title}` : '';
   const detailLabel = detail || area ? ` · ${detail || area.name}` : '';
 
   return {
@@ -175,7 +175,7 @@ function flattenTree(node) {
 function projectUrl(tab, selection = '', id = data?.id) {
   const path = selection.split('/').map(encodeURIComponent).join('/');
 
-  const prefix = isDemo ? '#' : `/projects/${id}`;
+  const prefix = IS_DEMO ? '#' : `/projects/${id}`;
   return `${prefix}/${tab}${selection ? `/${path}` : ''}`;
 }
 
@@ -186,13 +186,13 @@ function directoryUrl(path) {
 
 // Compare routes by fragment on a static host and by pathname on the local server.
 function currentRouteLocation() {
-  return isDemo ? location.hash : location.pathname;
+  return IS_DEMO ? location.hash : location.pathname;
 }
 
 // Read the selected project, view, and item from the current URL.
 function currentRoute() {
-  const parts = currentRouteLocation().slice(isDemo ? 2 : 1).split('/');
-  const id = isDemo ? data?.id : parts[0] === 'projects' ? parts.splice(0, 2)[1] : null;
+  const parts = currentRouteLocation().slice(IS_DEMO ? 2 : 1).split('/');
+  const id = IS_DEMO ? data?.id : parts[0] === 'projects' ? parts.splice(0, 2)[1] : null;
   const [tab, ...selection] = parts;
   let path = '';
 
@@ -204,7 +204,7 @@ function currentRoute() {
 
   return {
     id,
-    tab: projectTabs.includes(tab) ? tab : 'directories',
+    tab: PROJECT_TABS.includes(tab) ? tab : 'directories',
     selection: path,
   };
 }
@@ -364,7 +364,7 @@ function changePresentationSlide(index) {
     deck.slides[position], position, deck.slides.length, data.name,
   );
   selectElement('.presentation-notes').innerHTML = renderPresentationNotes(deck.slides[position]);
-  if (isDemo) updateDemoSourceControls(selectElement('.presentation-notes'));
+  if (IS_DEMO) updateDemoSourceControls(selectElement('.presentation-notes'));
   selectElement('[data-slide-position]').textContent =
     `Slide ${position + 1} of ${deck.slides.length}`;
   selectElement('[data-presentation-action="previous"]').disabled = position === 0;
@@ -507,7 +507,7 @@ function openNounDetails(id) {
   dialog.querySelectorAll('.source-disclosure').forEach((disclosure) => {
     disclosure.open = true;
   });
-  if (isDemo) updateDemoSourceControls(dialog);
+  if (IS_DEMO) updateDemoSourceControls(dialog);
   selectElement('#noun-details-body').scrollTop = 0;
   if (!dialog.open) dialog.showModal();
 }
@@ -579,7 +579,7 @@ function openSequenceDetails({ messageNumber, participantId }) {
     participant,
   );
 
-  if (isDemo) updateDemoSourceControls(dialog);
+  if (IS_DEMO) updateDemoSourceControls(dialog);
   selectElement('#sequence-details-body').scrollTop = 0;
   if (!dialog.open) dialog.showModal();
 }
@@ -730,7 +730,7 @@ function openNodeDetails(id) {
   selectElement('#node-kind').textContent = node.kind;
   selectElement('#node-title').textContent = node.title;
   selectElement('#node-body').innerHTML = renderNodeDetails(graph, node);
-  if (isDemo) updateDemoSourceControls(dialog);
+  if (IS_DEMO) updateDemoSourceControls(dialog);
   selectElement('#node-body').scrollTop = 0;
   dialog.showModal();
 }
@@ -854,7 +854,7 @@ function render() {
     nodeDialog.close();
   }
 
-  for (const name of projectTabs) {
+  for (const name of PROJECT_TABS) {
     selectElement(`#tab-${name}`).classList.toggle('active', tab === name);
     if (tab === name) selectElement(`#tab-${name}`).setAttribute('aria-current', 'page');
     else selectElement(`#tab-${name}`).removeAttribute('aria-current');
@@ -877,25 +877,25 @@ function render() {
     );
   } else if (tab === 'all') renderAllAnalyses();
   else renderDirectories();
-  if (isDemo) updateDemoSourceControls(selectElement('#view'));
+  if (IS_DEMO) updateDemoSourceControls(selectElement('#view'));
   ask.refresh();
 }
 
 // Stop a local operation at its point of execution while keeping the visitor's form open.
 function blockDemoAction() {
-  if (!isDemo) return false;
+  if (!IS_DEMO) return false;
   selectElement('#demo-notice-dialog').showModal();
   return true;
 }
 
 // Fetch JSON and surface API errors as readable exceptions.
 async function fetchJson(url, options) {
-  if (isDemo) {
-    const asset = url === demoSnapshotUrl || /^\.\/sources\/[a-f0-9]{64}\.json$/.test(url);
+  if (IS_DEMO) {
+    const asset = url === DEMO_SNAPSHOT_URL || /^\.\/sources\/[a-f0-9]{64}\.json$/.test(url);
     if (!asset || options) throw new Error('Available in the local app.');
   }
   const response = await fetch(url, options);
-  if (isDemo && !response.ok) throw new Error('Could not load the exported file.');
+  if (IS_DEMO && !response.ok) throw new Error('Could not load the exported file.');
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || 'Could not load the project.');
 
@@ -963,7 +963,7 @@ function renderSelectedJobPrompt() {
   const preview = selectElement('#job-prompt-text');
   preview.setAttribute(
     'aria-label',
-    schemaSelected ? 'Output schema supplied to Codex' : 'Exact prompt sent to Codex',
+    schemaSelected ? 'Output schema supplied to the assistant' : 'Exact prompt sent to the assistant',
   );
   if (preview.textContent !== content) preview.textContent = content;
 }
@@ -996,7 +996,7 @@ async function loadJobPrompts() {
         // Name each generated stage using the progress panel's labels.
         (prompt) => /* HTML */ `
           <option value="${escape(prompt.stage)}">
-            ${escape(jobTypeLabels[prompt.stage] || prompt.stage)}
+            ${escape(JOB_TYPE_LABELS[prompt.stage] || prompt.stage)}
           </option>
         `,
       )
@@ -1070,6 +1070,7 @@ function renderJob() {
     data.id,
     job.id,
     job.kind,
+    job.assistant,
     job.status,
     job.stage,
     job.startedAt,
@@ -1088,7 +1089,7 @@ function renderJob() {
       completed,
       messages,
       newMessage,
-      jobTypeLabels,
+      jobTypeLabels: JOB_TYPE_LABELS,
       resultLinks,
       actionsOpen: panel.dataset.jobId === job.id &&
         Boolean(panel.querySelector('.job-actions[open]')),
@@ -1139,7 +1140,7 @@ function updateHeader() {
     ? 'Wait for the current analysis to finish before editing this diagram.'
     : 'Delete this node and its connections from the saved diagram';
 
-  for (const tab of projectTabs) selectElement(`#tab-${tab}`).href = projectUrl(tab);
+  for (const tab of PROJECT_TABS) selectElement(`#tab-${tab}`).href = projectUrl(tab);
 
   selectElement('.brand').href = projectUrl('directories');
   const messages = [];
@@ -1172,7 +1173,7 @@ function renderProjectPicker() {
     : /* HTML */ `
         <option value="">No projects yet</option>
       `;
-  selectElement('#project-picker').disabled = isDemo || !projects.length;
+  selectElement('#project-picker').disabled = IS_DEMO || !projects.length;
   if (data) selectElement('#project-picker').value = data.id;
 }
 
@@ -1181,7 +1182,7 @@ async function loadCurrentProject({ quiet = false } = {}) {
   if (deletingProject) return;
   if (newAnalysisDialog.open && newAnalysisDialog.dataset.route !== currentRouteLocation())
     newAnalysisDialog.close();
-  if (isDemo) return render();
+  if (IS_DEMO) return render();
   clearTimeout(pollTimer);
   const sequence = ++loadSequence;
   const id = currentRoute().id;
@@ -1238,12 +1239,12 @@ async function loadCurrentProject({ quiet = false } = {}) {
       ['architecture', 'areas', 'nouns', 'sequence', 'presentation'].includes(next.job.kind) &&
       next.job.resultId &&
       !next.job.analysisId &&
-      currentRoute().tab === (jobTabs[next.job.kind] || next.job.kind)
+      currentRoute().tab === (JOB_TABS[next.job.kind] || next.job.kind)
     )
       history.replaceState(
         null,
         '',
-        projectUrl(jobTabs[next.job.kind] || next.job.kind, next.job.resultId),
+        projectUrl(JOB_TABS[next.job.kind] || next.job.kind, next.job.resultId),
       );
     if (!quiet || changed) render();
     if (['queued', 'running'].includes(data.job?.status))
@@ -1511,7 +1512,7 @@ async function runAction(action) {
         job.analysisId
           ? analysisActionUrl(
               projectId,
-              jobTabs[job.kind] || job.kind,
+              JOB_TABS[job.kind] || job.kind,
               job.analysisId,
               job.modificationPrompt ? 'modify' : 'rerun',
             )
@@ -1581,7 +1582,7 @@ async function deleteCurrentProject(id) {
     deletingProject = false;
     selectElement('#delete-project-label').textContent = 'Delete';
     selectElement('#delete-project').disabled = !data;
-    selectElement('#project-picker').disabled = isDemo || !projects.length;
+    selectElement('#project-picker').disabled = IS_DEMO || !projects.length;
     if (projects.length) await loadCurrentProject();
     else renderEmptyWorkspace();
   }
@@ -1611,7 +1612,7 @@ function renderEmptyWorkspace() {
   selectElement('#notice').innerHTML = '';
   selectElement('#job-panel').innerHTML = '';
   selectElement('.brand').href = '/';
-  for (const tab of projectTabs) {
+  for (const tab of PROJECT_TABS) {
     selectElement(`#tab-${tab}`).href = `/${tab}`;
     selectElement(`#tab-${tab}`).classList.remove('active');
     selectElement(`#tab-${tab}`).removeAttribute('aria-current');
@@ -1642,6 +1643,7 @@ async function showAppSettings() {
   storage.hidden = true;
   status.textContent = 'Loading storage location…';
   dialog.showModal();
+  void loadAssistantPicker(dialog);
 
   try {
     const { dataDirectory } = await fetchJson('/api/settings');
@@ -1728,19 +1730,64 @@ async function saveProjectName(event) {
   }
 }
 
-// Open project registration and show the runner's availability.
-async function showAddProject() {
+// Open the form for a new local project.
+function showAddProject() {
   selectElement('#project-form-error').textContent = '';
   selectElement('#project-dialog').showModal();
-  if (isDemo) return;
+}
+
+// Show readiness and save the app-wide preference in Settings.
+async function loadAssistantPicker(dialog) {
+  const picker = dialog.querySelector('[data-assistant]');
+  const status = dialog.querySelector('[data-assistant-status]');
+  const options = picker.querySelector('.assistant-options');
+  const radios = options.querySelectorAll('input');
+  options.hidden = true;
+  const info = selectElement('#assistant-checks-info');
+  info.disabled = true;
+  let savedSelection;
+  options.inert = true;
+  status.textContent = 'Checking assistants…';
+
+  // Reflect only choices that can start a local CLI session.
+  function displayAssistants(state) {
+    savedSelection = state.selected;
+    for (const radio of radios) radio.checked = radio.value === savedSelection;
+    options.hidden = state.ready.length < 2;
+    options.inert = false;
+    for (const check of state.checks) {
+      const command = check.command.map(
+        // Quote executable paths and arguments as a shell would require.
+        (arg) => /^[a-zA-Z0-9_./-]+$/.test(arg) ? arg : "'" + arg.replaceAll("'", "'\\''") + "'",
+      ).join(' ');
+      selectElement(`#${check.id}-check-command`).textContent = command;
+      selectElement(`#${check.id}-check-result`).textContent = check.result;
+    }
+    info.disabled = false;
+    if (state.ready.length === 1) {
+      status.textContent = state.selected === 'codex' ? 'Codex' : 'Claude Code';
+    } else {
+      status.textContent = savedSelection ? '' : state.message;
+    }
+  }
 
   try {
-    const state = await fetchJson('/api/runner');
-    selectElement('#runner-status').textContent = state.message;
-  } catch {
-    selectElement('#runner-status').textContent =
-      'Codex availability will be checked when analysis starts.';
+    displayAssistants(await fetchJson('/api/runner'));
+  } catch (error) {
+    status.textContent = error.message;
   }
+
+  // Save the preference for every project and Ask conversation.
+  picker.onchange = async (event) => {
+    options.inert = true;
+    try {
+      displayAssistants(await postJson('/api/runner', { assistant: event.target.value }));
+    } catch (error) {
+      options.inert = false;
+      for (const radio of radios) radio.checked = radio.value === savedSelection;
+      status.textContent = error.message;
+    }
+  };
 }
 
 // Open the native folder picker while preserving cancellation and manual entry.
@@ -1781,7 +1828,7 @@ async function browseProjectDirectory() {
 // Load projects and restore a saved project or legacy route on startup.
 async function initializeApp() {
   try {
-    if (isDemo) {
+    if (IS_DEMO) {
       await initializeDemo();
       return;
     }
@@ -1807,7 +1854,7 @@ async function initializeApp() {
           (project) => project.id === saved,
         )?.id || projects[0].id;
       const oldHash = location.hash.match(
-        new RegExp(`^#(${projectTabs.join('|')})(?:/(.*))?$`),
+        new RegExp(`^#(${PROJECT_TABS.join('|')})(?:/(.*))?$`),
       );
       const current = currentRoute();
       history.replaceState(
@@ -1836,9 +1883,9 @@ async function initializeApp() {
 
 // Load the exported display data once, including on a direct link to a saved result.
 async function initializeDemo() {
-  const snapshot = await fetchJson(demoSnapshotUrl);
+  const snapshot = await fetchJson(DEMO_SNAPSHOT_URL);
   data = snapshot.project;
-  demoExcerpts = snapshot.excerpts || {};
+  demoCitations = snapshot.citations || {};
   demoSourceFiles = new Map(Object.entries(snapshot.sourceFiles || {}));
   projects = [data];
   renderProjectPicker();
@@ -1859,34 +1906,37 @@ async function initializeDemo() {
   render();
 }
 
-// Find the published range containing a citation, or all excerpts for a file-level link.
-function findDemoExcerpts(path, line) {
-  const excerpts = Object.hasOwn(demoExcerpts, path) ? demoExcerpts[path] : [];
-  if (line == null) return excerpts;
-  return excerpts.filter(
-    // A code scan symbol can be previewed if its line falls within a published range.
-    (excerpt) => line >= excerpt.start && line < excerpt.start + excerpt.lines.length,
-  );
-}
-
 // Mark unpublished sources where their controls appear, including inside detail dialogs.
 function updateDemoSourceControls(container) {
-  for (const control of container.querySelectorAll('[data-source]')) {
-    const { source, line } = control.dataset;
-    const fullFile = demoSourceFiles.has(source);
-    if (fullFile || findDemoExcerpts(source, line).length) {
-      const stale = control.classList.contains('stale-source')
-        ? 'File changed since analysis. ' : '';
-      control.title = stale + (fullFile ? 'View exported source file' : 'View exported excerpt');
-    } else {
-      control.disabled = true;
-      control.title = 'Source omitted from this demo';
-    }
+  for (const control of container.querySelectorAll('[data-source], [data-citation-id]')) {
+    const { source, citationId } = control.dataset;
+    control.disabled = citationId === undefined
+      ? !demoSourceFiles.has(source)
+      : !Object.hasOwn(demoCitations, citationId);
+    if (control.disabled) control.title = 'Source omitted from this demo';
+    else if (citationId === undefined) control.title = 'View exported source file';
   }
 }
 
+// Load saved evidence by ID or retrieve the requested full file.
+async function loadSourcePreview(path, citationId, sourceHash) {
+  if (citationId !== undefined) {
+    const excerpt = IS_DEMO ? demoCitations[citationId]
+      : await fetchJson(`${projectApiUrl('source')}?citationId=${encodeURIComponent(citationId)}`);
+    if (!excerpt) throw new Error('Saved excerpt unavailable.');
+    return {
+      lines: excerpt.lines, startLine: excerpt.excerptStartLine, hasMoreAfter: excerpt.hasMoreAfter,
+    };
+  }
+
+  const url = IS_DEMO ? `./sources/${sourceHash}.json`
+    : `${projectApiUrl('source')}?path=${encodeURIComponent(path)}`;
+  const result = await fetchJson(url);
+  return { lines: result.content.split('\n'), startLine: 1 };
+}
+
 // Open a read-only source preview and ignore obsolete fetch responses.
-async function openSource(path, line, symbol = '', endLine = line, stale = false) {
+async function openSource(path, line, symbol = '', endLine = line, stale = false, citationId) {
   const requestId = ++sourceRequest;
   const dialog = selectElement('#source-dialog');
   const targetLine = Math.max(1, Number(line) || 1);
@@ -1894,41 +1944,25 @@ async function openSource(path, line, symbol = '', endLine = line, stale = false
   const finalLine = Math.max(targetLine, Number(endLine) || targetLine);
   const sourceLabel = symbol.endsWith('()') || symbol.includes(' ') ? symbol : `${symbol}()`;
   const sourceHash = demoSourceFiles?.get(path);
-  if (isDemo && !sourceHash) {
-    const excerpts = findDemoExcerpts(path, line);
-    if (!excerpts.length) return;
-    const context = ['Exported source excerpt'];
-    if (symbol) context.push(sourceLabel);
-    if (stale) context.push('File changed since analysis');
-    selectElement('#source-context').textContent = context.join(' · ');
-    selectElement('#source-body').innerHTML = excerpts.map(
-      // Preserve file line numbers and separate noncontiguous excerpts.
-      ({ start, lines }) => renderSourcePreview(lines, targetLine, finalLine, start),
-    ).join('');
-    if (!dialog.open) dialog.showModal();
-    selectElement(`#source-line-${targetLine}`)?.scrollIntoView({ block: 'center' });
-    return;
-  }
-  const origin = isDemo ? 'Exported source file' : 'Current local source';
-  const context = symbol ? `${sourceLabel} · line ${targetLine} · ${origin}`
-    : `${origin} · Read-only preview`;
-  selectElement('#source-context').textContent = isDemo && stale
-    ? `${context} · File changed since analysis` : context;
+  const savedExcerpt = citationId !== undefined;
+  selectElement('#source-body').classList.toggle('saved-excerpt', savedExcerpt);
+  const origin = savedExcerpt ? 'Saved analysis excerpt'
+    : IS_DEMO ? 'Exported source file' : 'Current local source';
+  const context = symbol ? `${sourceLabel} · line ${targetLine} · ${origin}` : origin;
+  selectElement('#source-context').textContent = context;
+  selectElement('#source-stale-status').hidden = !stale;
   selectElement('#source-body').innerHTML = /* HTML */ `
     <div class="loading">Loading source…</div>
   `;
   if (!dialog.open) dialog.showModal();
 
   try {
-    const url = isDemo ? `./sources/${sourceHash}.json`
-      : `${projectApiUrl('source')}?path=${encodeURIComponent(path)}`;
-    const result = await fetchJson(url);
+    const { lines, startLine, hasMoreAfter } = await loadSourcePreview(path, citationId, sourceHash);
     if (requestId !== sourceRequest || !dialog.open) return;
-    const lines = result.content.split('\n');
-    selectElement('#source-body').innerHTML = renderSourcePreview(lines, targetLine, finalLine);
-    selectElement(`#source-line-${Math.min(targetLine, lines.length)}`)?.scrollIntoView({
-      block: 'center',
-    });
+    selectElement('#source-body').innerHTML =
+      renderSourcePreview(lines, targetLine, finalLine, startLine, hasMoreAfter);
+    const scrollLine = Math.min(targetLine, startLine + lines.length - 1);
+    selectElement(`#source-line-${scrollLine}`)?.scrollIntoView({ block: 'center' });
   } catch (error) {
     if (requestId === sourceRequest)
       selectElement('#source-body').innerHTML = /* HTML */ `
@@ -1941,7 +1975,7 @@ async function openSource(path, line, symbol = '', endLine = line, stale = false
 function isProjectViewUrl(pathname) {
   const match = pathname.match(/^\/projects\/[a-zA-Z0-9_-]+\/([^/]+)(?:\/|$)/);
 
-  return Boolean(match && projectTabs.includes(match[1]));
+  return Boolean(match && PROJECT_TABS.includes(match[1]));
 }
 
 // Handle internal navigation, project actions, source links, and tree expansion.
@@ -2015,12 +2049,12 @@ document.addEventListener('click', (event) => {
   ) {
     link.closest('.job-actions')?.removeAttribute('open');
     const url = new URL(link.href, location.href);
-    const internal = isDemo
+    const internal = IS_DEMO
       ? url.pathname === location.pathname && url.hash.startsWith('#/')
       : isProjectViewUrl(url.pathname);
     if (url.origin === location.origin && internal) {
       event.preventDefault();
-      navigate(isDemo ? url.hash : url.pathname);
+      navigate(IS_DEMO ? url.hash : url.pathname);
 
       return;
     }
@@ -2048,10 +2082,11 @@ document.addEventListener('click', (event) => {
     });
   }
 
-  const source = event.target.closest('[data-source]');
+  const source = event.target.closest('[data-source], [data-citation-id]');
   if (source && !source.disabled) {
-    openSource(source.dataset.source, source.dataset.line, source.dataset.symbol,
-      source.dataset.endLine, source.classList.contains('stale-source'));
+    const { path, source: file, line, symbol, endLine, citationId } = source.dataset;
+    openSource(path ?? file, line, symbol, endLine,
+      source.classList.contains('stale-source'), citationId);
   }
   if (event.target.closest('[data-analysis-changes]')) openAnalysisChanges();
   const node = event.target.closest('button[data-node]');
@@ -2269,6 +2304,29 @@ selectElement('#action-dialog').addEventListener('click', (event) => {
     event.target.close('no');
 });
 // Open application settings from the toolbar, independent of the current project.
+// Copy the displayed shell command, including any quoted executable path.
+async function copyAssistantCommand(event) {
+  const button = event.target.closest('[data-copy-command]');
+  if (!button) return;
+
+  const command = document.getElementById(button.dataset.copyCommand);
+  const status = selectElement('#command-copy-status');
+  try {
+    await navigator.clipboard.writeText(command.textContent);
+    status.textContent = 'Command copied.';
+  } catch {
+    status.textContent = 'Could not copy automatically. Select and copy the command above.';
+  }
+}
+
+selectElement('#assistant-checks-dialog').addEventListener('click', copyAssistantCommand);
+
+// Open the results of the same checks shown in the Settings picker.
+selectElement('#assistant-checks-info').addEventListener('click', () => {
+  selectElement('#command-copy-status').textContent = '';
+  selectElement('#assistant-checks-dialog').showModal();
+});
+
 selectElement('#app-settings').addEventListener('click', showAppSettings);
 // Copy the exact storage path shown in Settings.
 selectElement('#copy-data-directory').addEventListener('click', copyDataDirectory);
@@ -2349,6 +2407,17 @@ selectElement('#project-form').addEventListener('submit', async (event) => {
   selectElement('#project-form-error').textContent = '';
 
   try {
+    const assistant = await fetchJson('/api/runner');
+    if (!selectElement('#project-dialog').open) return;
+    if (!assistant.selected) {
+      if (assistant.ready.length) {
+        await showAppSettings();
+      } else {
+        selectElement('#project-form-error').textContent = assistant.message;
+      }
+      return;
+    }
+
     const project = await postJson('/api/projects', {
       path: selectElement('#project-directory').value.trim(),
       name: selectElement('#new-project-name').value.trim(),

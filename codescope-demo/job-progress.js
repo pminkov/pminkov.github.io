@@ -10,7 +10,7 @@ export function getJobAnalysisTargets(project) {
   if (['initial', 'directories'].includes(job.kind) && (active || project.hasDirectoryAnalysis))
     targets.push({ tab: 'directories', selection: '', label: 'Open directories' });
 
-  const kinds = {
+  const KINDS = {
     initial: ['architectures', 'architecture'],
     architecture: ['architectures', 'architecture'],
     flow: ['flows', 'flows'],
@@ -19,7 +19,7 @@ export function getJobAnalysisTargets(project) {
     sequence: ['sequences', 'sequences'],
     presentation: ['presentations', 'presentations'],
   };
-  const target = kinds[job.kind];
+  const target = KINDS[job.kind];
   if (!target) return targets;
   const [collection, tab] = target;
   const id = job.kind === 'initial' ? 'overview' : job.resultId || job.analysisId;

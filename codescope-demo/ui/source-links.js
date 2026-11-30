@@ -1,34 +1,26 @@
 import { escapeHtml as escape } from '../content.js';
 import { renderIcon } from './icons.js';
 
-// Render a source preview link or an unresolved reference label.
-export function renderSourceButton(reference, label, className = '') {
-  if (!reference) return '';
-  if (Object.hasOwn(reference, 'line') && !reference.line)
-    return /* HTML */ `
-      <span
-        class="source-unavailable"
-        title="This reference could not be resolved in the current source"
-      >
-        ${escape(label || reference.path)} · unresolved
-      </span>
-    `;
+// Describe the version that will open and whether the working file has since changed.
+function sourcePreviewTitle(reference) {
+  return reference.stale ? 'Open saved excerpt (source changed)' : 'Open saved excerpt';
+}
 
-  const title = reference.stale
-    ? 'Source changed since analysis; preview shows current code'
-    : 'Open source preview';
-
+// Render a link to the excerpt saved with an analysis.
+export function renderSourceButton(reference, label) {
   return /* HTML */ `
     <button
-      class="source-link ${reference.stale ? 'stale-source' : ''} ${className}"
-      data-source="${escape(reference.path)}"
-      ${reference.line ? `data-line="${reference.line}"` : ''}
+      type="button"
+      class="source-link ${reference.stale ? 'stale-source' : ''}"
+      data-path="${escape(reference.path)}"
+      data-citation-id="${escape(reference.citationId)}"
+      data-line="${reference.line}"
       ${reference.endLine ? `data-end-line="${reference.endLine}"` : ''}
       data-symbol="${escape(reference.symbol || '')}"
-      title="${title}"
+      title="${sourcePreviewTitle(reference)}"
     >
       ${renderIcon('code')}
-      <span>${escape(label || `${reference.path}:${reference.line || 1}`)}</span>
+      <span>${escape(label || `${reference.path}:${reference.line}`)}</span>
       ${renderIcon('arrow')}
     </button>
   `;
@@ -42,7 +34,7 @@ export function renderSourceDisclosure(sources = [], exclude = []) {
     if (
       exclude.some(
         // Omit references that already have a visible source button.
-        (reference) => reference.path === source.path && reference.line === source.line,
+        (reference) => reference.citationId === source.citationId,
       )
     )
       continue;
@@ -50,8 +42,8 @@ export function renderSourceDisclosure(sources = [], exclude = []) {
     const group = groups.get(source.path);
     if (
       !group.some(
-        // Detect a line range already present in the file group.
-        (entry) => entry.line === source.line && entry.endLine === source.endLine,
+        // Keep distinct excerpts of the same line available.
+        (entry) => entry.citationId === source.citationId,
       )
     )
       group.push(source);
@@ -85,29 +77,22 @@ function renderSourceGroup(path, references) {
       <div class="source-line-links">
         ${references
           .map(
-            // Render a resolved line link or an unavailable reference marker.
-            (reference) =>
-              reference.line
-                ? /* HTML */ `
-                    <button
-                      type="button"
-                      class="line-reference ${reference.stale ? 'stale-source' : ''}"
-                      data-source="${escape(path)}"
-                      data-line="${reference.line}"
-                      ${reference.endLine ? `data-end-line="${reference.endLine}"` : ''}
-                      aria-label="Open ${escape(path)} at line ${reference.line}"
-                      title="${
-                        reference.stale
-                          ? 'Source changed since analysis; opens current code'
-                          : 'View source'
-                      }"
-                    >
-                      L${reference.line}${reference.endLine ? `–${reference.endLine}` : ''}
-                    </button>
-                  `
-                : /* HTML */ `
-                    <span class="source-unavailable">Unavailable</span>
-                  `,
+            // Render each link with its original file and line range.
+            (reference) => /* HTML */ `
+              <button
+                type="button"
+                class="line-reference ${reference.stale ? 'stale-source' : ''}"
+                data-path="${escape(path)}"
+                data-citation-id="${escape(reference.citationId)}"
+                data-line="${reference.line}"
+                data-symbol="${escape(reference.symbol || '')}"
+                ${reference.endLine ? `data-end-line="${reference.endLine}"` : ''}
+                aria-label="Open ${escape(path)} at line ${reference.line}"
+                title="${sourcePreviewTitle(reference)}"
+              >
+                L${reference.line}${reference.endLine ? `–${reference.endLine}` : ''}
+              </button>
+            `,
           )
           .join('')}
       </div>

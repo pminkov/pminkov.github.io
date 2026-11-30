@@ -1,7 +1,7 @@
 // Route orthogonal connections through the space between measured diagram cards.
-const clearance = 12;
-const stubLength = 24;
-const normals = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
+const CLEARANCE = 12;
+const STUB_LENGTH = 24;
+const NORMALS = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
 
 // Round diagram coordinates to two decimal places.
 const roundCoordinate = (value) => Math.round(value * 100) / 100;
@@ -111,7 +111,7 @@ function buildConnectionPorts(nodes, edges) {
 
   // Register a source or target port on its card side.
   const addPort = (node, side, other, index, target) => {
-    const port = { node, side, other, index, target, normal: normals[side] };
+    const port = { node, side, other, index, target, normal: NORMALS[side] };
     const key = `${node.id}:${side}`;
     if (!ports.has(key)) ports.set(key, []);
     ports.get(key).push(port);
@@ -127,8 +127,8 @@ function buildConnectionPorts(nodes, edges) {
       if (!from || !to) throw new Error('Diagram connection has an unknown component.');
       let sides;
       if (from === to) sides = ['right', 'right'];
-      else if (to.y >= from.bottom + 2 * stubLength) sides = ['bottom', 'top'];
-      else if (from.y >= to.bottom + 2 * stubLength) sides = ['top', 'bottom'];
+      else if (to.y >= from.bottom + 2 * STUB_LENGTH) sides = ['bottom', 'top'];
+      else if (from.y >= to.bottom + 2 * STUB_LENGTH) sides = ['top', 'bottom'];
       else if (to.x >= from.right) sides = ['right', 'left'];
       else sides = ['left', 'right'];
       const skipsRows =
@@ -181,7 +181,7 @@ function buildConnectionPorts(nodes, edges) {
       );
       port.stub = center.map(
         // Extend a routing stub outward from the card boundary.
-        (value, axis) => roundCoordinate(value + port.normal[axis] * stubLength),
+        (value, axis) => roundCoordinate(value + port.normal[axis] * STUB_LENGTH),
       );
     });
   }
@@ -194,10 +194,10 @@ function createRoutingGrid(rects, connections, { width, height }) {
   const obstacles = [...rects.values()].map(
     // Expand each card by the required routing clearance.
     (r) => ({
-      left: r.x - clearance,
-      right: r.right + clearance,
-      top: r.y - clearance,
-      bottom: r.bottom + clearance,
+      left: r.x - CLEARANCE,
+      right: r.right + CLEARANCE,
+      top: r.y - CLEARANCE,
+      bottom: r.bottom + CLEARANCE,
     }),
   );
   const xValues = [8, width - 8],
