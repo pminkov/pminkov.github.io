@@ -23,13 +23,16 @@ export function getJobAnalysisTargets(project) {
   if (!target) return targets;
   const [collection, tab] = target;
   const id = job.kind === 'initial' ? 'overview' : job.resultId || job.analysisId;
-  const exists = id && project[collection]?.some(
+  const analyses = project[collection];
+  const exists = id && analyses?.some(
     // Deleted results must not link to an unrelated default selection.
     (analysis) => analysis.id === id,
   );
+  // A running revision already identifies its saved result before the source scan returns.
+  const hasTarget = exists || (active && !analyses && job.analysisId);
   // New runs can open their view before a saved result exists.
   if (exists || active) targets.push({
-    tab, selection: exists ? id : '',
+    tab, selection: hasTarget ? id : '',
     label: job.kind === 'initial' ? 'Open architecture' : 'Open analysis',
   });
 

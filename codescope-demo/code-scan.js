@@ -1,4 +1,14 @@
 import { escapeHtml as escape } from './content.js';
+import { renderIcon } from './ui/icons.js';
+import { renderDirectoryNavigation, renderSubdirectories } from './ui/directory-navigation.js';
+import { summarizeScanLanguages } from './views/scan-languages.js';
+
+const CODE_SCAN_LABEL = /* HTML */ `
+  <div class="scan-heading-label">
+    <span class="eyebrow">CODE SCAN</span>
+    <span class="scan-note" role="note">Runs locally without AI</span>
+  </div>
+`;
 
 // Link a symbol to its current source line using the shared source preview dialog.
 function renderSymbolLink(file, symbol) {
@@ -24,40 +34,168 @@ function scanStatus(file) {
   return '';
 }
 
-// Show each source file with physical line counts and its complete named symbol tree.
-function renderScanFile(file) {
-  const status = scanStatus(file);
-  const title = file.readable
-    ? `<button type="button" class="file-button" data-source="${escape(file.path)}">${escape(file.name)}</button>`
+// Link readable filenames to their preview and show other names as plain text.
+function renderFileName(file) {
+  return file.readable
+    ? /* HTML */ `
+        <button type="button" class="file-button" data-source="${escape(file.path)}">
+          ${escape(file.name)}
+        </button>
+      `
     : escape(file.name);
-
-  return `<section class="scan-file"><header class="scan-file-heading"><div><h3>${title}</h3><span>${escape(file.language || 'Source')}</span></div><div class="scan-file-count">${file.lines === null ? 'Line count unavailable' : `<strong>${file.lines.toLocaleString()}</strong> lines <span>· ${file.nonBlankLines.toLocaleString()} nonblank</span>`}</div></header>${status ? `<p class="scan-status">${escape(status)}</p>` : ''}${file.symbols.length ? renderSymbols(file, file.symbols) : file.status === 'complete' ? '<p class="scan-empty">No named functions or classes declared in this file.</p>' : ''}</section>`;
 }
 
-// Build a directory-to-file code outline with bookmarkable directory selection.
-export function renderCodeScan(scan, selection, projectName, directoryUrl) {
-  const directories = scan?.directories || [];
-  if (!directories.length) return '<article class="empty-analysis"><span class="eyebrow">CODE SCAN</span><h2>No source code found</h2><p>Code Scan lists directories containing source files. HTML, styles, documents, and configuration files are excluded. Project ignore rules apply.</p></article>';
-  const selected = directories.find(
-    // A removed or excluded directory falls back to the first available source directory.
-    (directory) => directory.path === selection,
-  ) || directories[0];
-  const files = directories.flatMap(
-    // Count the current source inventory without counting navigation-only ancestors.
-    (directory) => directory.files,
-  );
-  const totalLines = files.reduce(
-    // Unreadable files have an unknown count and are disclosed alongside this total.
-    (total, file) => total + (file.lines || 0),
-    0,
-  );
-  const unknown = files.filter(
-    // Preserve missing-count information so the project total does not imply full coverage.
-    (file) => file.lines === null,
-  ).length;
+// Show a source file's counts, declarations, and scan status.
+function renderScanFile(file) {
+  const status = scanStatus(file);
+  return /* HTML */ `
+    <section class="scan-file">
+      <header class="scan-file-heading">
+        <div>
+          <h4>${renderFileName(file)}</h4>
+          <span>${escape(file.language || 'Source')}</span>
+        </div>
+        <div class="scan-file-count">
+          ${file.lines === null ? 'Line count unavailable' : /* HTML */ `
+            <strong>${file.lines.toLocaleString()}</strong> lines
+            <span>· ${file.nonBlankLines.toLocaleString()} nonblank</span>
+          `}
+        </div>
+      </header>
+      ${status ? `<p class="scan-status">${escape(status)}</p>` : ''}
+      ${file.symbols.length ? renderSymbols(file, file.symbols) : file.status === 'complete'
+        ? '<p class="scan-empty">No named functions or classes declared in this file.</p>' : ''}
+    </section>
+  `;
+}
 
-  return `<div class="workspace scan-workspace"><aside class="sidebar" aria-label="Code Scan directories"><div class="sidebar-heading"><h2>Source directories</h2><span class="tiny-label">${directories.length} DIRS</span></div><div class="scan-summary" aria-label="Project source totals"><span class="eyebrow">PROJECT TOTALS</span><dl><div><dt>Source files</dt><dd>${files.length.toLocaleString()}</dd></div><div><dt>Lines</dt><dd>${totalLines.toLocaleString()}</dd></div></dl>${unknown ? `<p>${unknown} files without line counts</p>` : ''}</div><p class="sidebar-description">Choose a directory to see its files, classes, and functions.</p><nav class="scan-directories" aria-label="Source directory navigation">${directories.map(
-    // Full paths retain hierarchy while omitting directories that contain no source files.
-    (directory) => `<a href="${escape(directoryUrl(directory.path))}" ${directory.path === selected.path ? 'aria-current="page"' : ''}><span class="mono">${escape(directory.path || `${projectName} /`)}</span><small>${directory.files.length}</small></a>`,
-  ).join('')}</nav></aside><article class="scan-content"><div class="content-heading"><div><div class="eyebrow">CODE SCAN</div><h2>${escape(selected.path || projectName)}</h2><p class="lead">${selected.files.length} source ${selected.files.length === 1 ? 'file' : 'files'} · Classes contain their methods; named functions retain their nesting.</p></div><button type="button" class="button" data-scan-refresh>Rescan</button></div><p class="scan-count-note">Line counts include comments and blank lines. Nonblank counts include comments. Select a name to open its source.</p><div class="scan-files">${selected.files.map(renderScanFile).join('')}</div></article></div>`;
+// Show source outlines and group the remaining filenames under one compact heading.
+function renderDirectoryFiles(files) {
+  const sourceFiles = [];
+  const otherFiles = [];
+  for (const file of files) {
+    if (file.symbols) sourceFiles.push(file);
+    else otherFiles.push(file);
+  }
+
+  return /* HTML */ `
+    ${sourceFiles.length ? /* HTML */ `
+      <p class="scan-count-note">
+        Line counts include comments and blank lines. Select a linked name to open its source.
+      </p>
+      <div class="scan-files">${sourceFiles.map(renderScanFile).join('')}</div>
+    ` : /* HTML */ `
+      <span class="scan-note" role="note">No source files directly in this folder.</span>
+    `}
+    ${otherFiles.length ? /* HTML */ `
+      <section class="scan-other-files">
+        <h4>Non-source files</h4>
+        <ul>
+          ${otherFiles.map(
+            // Keep the directory's filename order and preview availability.
+            (file) => `<li>${renderFileName(file)}</li>`,
+          ).join('')}
+        </ul>
+      </section>
+    ` : ''}
+  `;
+}
+
+// Join local scan results to the indexed tree, keeping every folder and file navigable.
+export function buildScanDirectoryView(project, selection) {
+  const directories = project.codeScan?.directories || [];
+  const scannedFiles = new Map();
+  for (const directory of directories) {
+    for (const file of directory.files) scannedFiles.set(file.path, file);
+  }
+  let selected;
+
+  // Count scanned files up the hierarchy while keeping direct file inventories separate.
+  function visitDirectory({ path, name, children }) {
+    const node = { path, name, type: 'directory', children: [], files: [], fileCount: 0 };
+    for (const entry of children) {
+      if (entry.type === 'directory') {
+        const child = visitDirectory(entry);
+        node.children.push(child);
+        node.fileCount += child.fileCount;
+      } else {
+        const scan = scannedFiles.get(entry.path);
+        if (scan) node.fileCount++;
+        node.files.push(scan || entry);
+      }
+    }
+    if (path === selection) selected = node;
+    return node;
+  }
+
+  const root = visitDirectory(project.tree);
+  return { root, selected: selected || root, totals: summarizeScanLanguages(directories) };
+}
+
+// Render the selected folder's contents and project-wide source totals.
+export function renderCodeScan({ root, selected, totals }, treeOptions) {
+  const { projectName, directoryUrl } = treeOptions;
+  const languageList = totals.languages.map(
+    // Show the alphabetical language list in the sidebar.
+    (row) => row.language,
+  ).join(', ');
+
+  return /* HTML */ `
+    <div class="workspace scan-workspace">
+      <aside class="sidebar" aria-label="Code Scan directories">
+        <div class="sidebar-heading">
+          <h2>Directories</h2>
+        </div>
+        <div class="scan-summary" aria-label="Project source totals">
+          <span class="eyebrow">PROJECT TOTALS</span>
+          <dl>
+            <div><dt>Source files</dt><dd>${totals.files.toLocaleString()}</dd></div>
+            <div><dt>Lines</dt><dd>${totals.lines.toLocaleString()}</dd></div>
+          </dl>
+          ${totals.files ? /* HTML */ `
+            <button
+              type="button"
+              class="scan-languages"
+              aria-labelledby="scan-languages-label"
+              aria-describedby="scan-language-names"
+              aria-haspopup="dialog"
+              aria-controls="scan-languages-dialog"
+            >
+              <span id="scan-languages-label">Languages ${renderIcon('chevron')}</span>
+              <span id="scan-language-names">${escape(languageList)}</span>
+            </button>
+          ` : '<p>No source code found.</p>'}
+          ${totals.missing ? /* HTML */ `
+            <p>${totals.missing.toLocaleString()} ${totals.missing === 1 ? 'file' : 'files'}
+              without line counts</p>
+          ` : ''}
+        </div>
+        <p class="sidebar-description">
+          Folder counts include source files in subdirectories.
+        </p>
+        ${renderDirectoryNavigation(root, selected.path, treeOptions)}
+      </aside>
+      <article class="scan-content">
+        <div class="content-heading">
+          <div>
+            ${CODE_SCAN_LABEL}
+            <h2>${escape(selected.path || projectName)}</h2>
+            <p class="lead">
+              ${selected.fileCount} source ${selected.fileCount === 1 ? 'file' : 'files'}
+              in this folder and its subdirectories.
+            </p>
+          </div>
+          <button type="button" class="button" data-scan-refresh>Rescan</button>
+        </div>
+        ${renderSubdirectories(selected.children, directoryUrl, 'source file')}
+        <section class="files-section">
+          <div class="section-label">
+            <h3>Files in this directory</h3>
+            <span>${selected.files.length} ${selected.files.length === 1 ? 'file' : 'files'}</span>
+          </div>
+          ${renderDirectoryFiles(selected.files)}
+        </section>
+      </article>
+    </div>
+  `;
 }

@@ -70,9 +70,17 @@ export function renderAnalysisControls(kind, id, { review, ...options }) {
 
 // Render saved-result actions, keeping project-wide inventories limited to rediscovery.
 export function renderAnalysisMenu(kind, id, { busy, hasDirectoryAnalysis = true }) {
-  const missing = kind === 'directories' && !hasDirectoryAnalysis;
   const attributes = `data-analysis-kind="${kind}" data-analysis-id="${escape(id)}"`;
   const disabled = busy ? 'disabled' : '';
+  if (kind === 'directories' && !hasDirectoryAnalysis) return /* HTML */ `
+    <button
+      type="button"
+      class="button primary"
+      data-analysis-action="run"
+      ${attributes}
+      ${disabled}
+    >Run directory analysis</button>
+  `;
 
   return /* HTML */ `
     <details class="analysis-actions actions-dropdown">
@@ -139,7 +147,7 @@ export function renderAnalysisMenu(kind, id, { busy, hasDirectoryAnalysis = true
           data-analysis-action="delete"
           aria-label="Delete analysis"
           ${attributes}
-          ${busy || missing ? 'disabled' : ''}
+          ${disabled}
         >
           ${renderIcon('delete')}
           <span>

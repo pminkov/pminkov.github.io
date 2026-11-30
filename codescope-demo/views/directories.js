@@ -1,93 +1,8 @@
 import { escapeHtml as escape, formatText } from '../content.js';
+import { renderDirectoryNavigation, renderSubdirectories } from '../ui/directory-navigation.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
 import { renderAnalysisControls, renderAnalysisFreshness } from '../ui/analysis-controls.js';
-
-// Match a directory or any descendant against the search query.
-function treeMatches(node, query) {
-  return (
-    `${node.name} ${node.title} ${node.description} ${node.path}`
-      .toLowerCase()
-      .includes(query.toLowerCase()) ||
-    node.children?.some(
-      // Keep parent directories visible when a nested directory matches.
-      (child) => child.type === 'directory' && treeMatches(child, query),
-    )
-  );
-}
-
-// Render a directory tree row and its expanded children.
-export function renderDirectoryTree(node, selected, options, depth = 0) {
-  const { expanded, query, projectName, directoryUrl } = options;
-  if (!treeMatches(node, query)) return '';
-  const children = node.children.filter(
-    // Select only directory children for tree navigation.
-    (child) => child.type === 'directory',
-  );
-  const isOpen = expanded.has(node.path) || Boolean(query);
-  const label = node.path ? node.name : projectName;
-  const slash = node.path ? '<span class="slash">/</span>' : '';
-
-  return /* HTML */ `
-    <li class="tree-item level-${Math.min(depth, 3)}">
-      <div class="tree-row ${selected === node.path ? 'selected' : ''}">
-        ${
-          children.length
-            ? /* HTML */ `
-                <button
-                  class="tree-toggle ${isOpen ? 'open' : ''}"
-                  data-expand="${escape(node.path)}"
-                  aria-expanded="${isOpen}"
-                  aria-label="${isOpen ? 'Collapse' : 'Expand'} ${escape(label)}"
-                >
-                  ${renderIcon('chevron')}
-                </button>
-              `
-            : /* HTML */ `
-                <span class="tree-spacer"></span>
-              `
-        }
-        <a href="${directoryUrl(node.path)}" ${selected === node.path ? 'aria-current="page"' : ''}>
-          ${renderIcon('folder')}
-          <span>${escape(label)}${slash}</span>
-          <small>${node.fileCount}</small>
-        </a>
-      </div>
-      ${
-        isOpen && children.length
-          ? /* HTML */ `
-              <ul>
-                ${children
-                  .map(
-                    // Render each visible child with its selection and nesting depth.
-                    (child) => renderDirectoryTree(child, selected, options, depth + 1),
-                  )
-                  .join('')}
-              </ul>
-            `
-          : ''
-      }
-    </li>
-  `;
-}
-
-// Render a subdirectory card with its description and file count.
-function renderDirectoryCard(child, directoryUrl) {
-  const SLASH = '<span class="slash">/</span>';
-
-  return /* HTML */ `
-    <a class="folder-card" href="${directoryUrl(child.path)}">
-      <div class="folder-card-top">
-        ${renderIcon('folder')}
-        <strong>${escape(child.name)}${SLASH}</strong>
-        <span class="kind">${escape(child.kind)}</span>
-        ${renderIcon('arrow')}
-      </div>
-      <p>${formatText(child.description)}</p>
-      <span class="file-count">${child.fileCount} ${child.fileCount === 1 ? 'file' : 'files'}</span>
-    </a>
-  `;
-}
 
 // Render an indexed file row with evidence and source preview controls.
 function renderFileRow(file) {
@@ -129,32 +44,11 @@ function renderFileRow(file) {
   `;
 }
 
-// Explain the directory analysis status and how to refresh it.
-function renderDirectoryAnalysisControls(project) {
-  const freshness = renderAnalysisFreshness(project.directoryReview);
-  if (project.hasDirectoryAnalysis && !freshness) return '';
-
-  return /* HTML */ `
-    <div class="directory-analysis-controls">
-      <div>
-        ${freshness}${
-          project.hasDirectoryAnalysis
-            ? ''
-            : /* HTML */ `
-                <p>
-                  No saved directory explanations. Choose Actions → Rerun to analyze the
-                  directories.
-                </p>
-              `
-        }
-      </div>
-    </div>
-  `;
-}
-
 // Compose a directory's summary, evidence, folders, and file inventory.
 function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actionsBusy }) {
   const isProjectRoot = node.path === project.tree.path;
+  const freshness = project.hasDirectoryAnalysis ? renderAnalysisFreshness(project.directoryReview)
+    : '';
   const folders = node.children.filter(
     // Select the current directory's subdirectories for their cards.
     (child) => child.type === 'directory',
@@ -175,7 +69,8 @@ function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actio
                 <h2>${escape(node.title)}</h2>
               `
         }
-        <p class="lead">${formatText(node.description)}</p>
+        <p class="lead">${project.hasDirectoryAnalysis ? formatText(node.description)
+          : 'Run a directory analysis to add AI explanations to the project’s folder tree.'}</p>
       </div>
       ${renderAnalysisControls('directories', 'directories', {
         busy: actionsBusy,
@@ -183,9 +78,13 @@ function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actio
         review: project.directoryReview,
       })}
     </div>
-    ${renderDirectoryAnalysisControls(project)}
+    ${freshness ? /* HTML */ `
+      <div class="directory-analysis-controls">
+        <div>${freshness}</div>
+      </div>
+    ` : ''}
     <div class="directory-summary">
-      <p>${formatText(node.detail || node.description)}</p>
+      ${project.hasDirectoryAnalysis ? `<p>${formatText(node.detail || node.description)}</p>` : ''}
       <div class="directory-stats">
         <div>
           <strong>${node.fileCount}</strong>
@@ -235,26 +134,7 @@ function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actio
           `
         : ''
     }
-    ${
-      folders.length
-        ? /* HTML */ `
-            <section class="subdirectories">
-              <div class="section-label">
-                <h3>Subdirectories</h3>
-                <span>${folders.length} directories</span>
-              </div>
-              <div class="folder-cards">
-                ${folders
-                  .map(
-                    // Give each folder card the current project route.
-                    (child) => renderDirectoryCard(child, directoryUrl),
-                  )
-                  .join('')}
-              </div>
-            </section>
-          `
-        : ''
-    }
+    ${renderSubdirectories(folders, directoryUrl)}
     <section class="files-section">
       <div class="section-label">
         <h3>Files in this directory</h3>
@@ -292,48 +172,20 @@ export function renderDirectoriesView(project, node, options) {
   const { query, expanded, projectUrl } = options;
   // Keep every directory link in the current project.
   const directoryUrl = (path) => projectUrl('directories', path);
-  const tree = renderDirectoryTree(project.tree, node.path, {
+  const treeOptions = {
     query,
     expanded,
     projectName: project.name,
     directoryUrl,
-  });
+  };
   return /* HTML */ `
     <div class="workspace directory-workspace">
       <aside class="sidebar" aria-label="Directory navigation">
-        <label class="search-field">
-          ${renderIcon('search')}
-          <input
-            id="directory-search"
-            type="search"
-            placeholder="Find a directory…"
-            aria-label="Find a directory"
-            value="${escape(query)}"
-          />
-          <kbd>/</kbd>
-        </label>
-        <div id="tree-container">
-          <ul class="tree">
-            ${tree}
-          </ul>
-        </div>
+        ${renderDirectoryNavigation(project.tree, node.path, treeOptions)}
       </aside>
       <article class="directory-content">
         ${renderDirectoryContent(project, node, { ...options, directoryUrl })}
       </article>
     </div>
   `;
-}
-
-// Preserve directory filtering feedback without rebuilding the selected content.
-export function renderDirectorySearchResults(tree) {
-  return tree
-    ? /* HTML */ `
-        <ul class="tree">
-          ${tree}
-        </ul>
-      `
-    : /* HTML */ `
-        <p class="no-results">No directories match. Try another name or description.</p>
-      `;
 }

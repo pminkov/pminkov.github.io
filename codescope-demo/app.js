@@ -3,11 +3,8 @@ import { renderAnalysisChanges, formatAnalysisDate } from './ui/analysis-control
 import { renderNewAnalysisFormContent } from './ui/new-analysis.js';
 import { renderSourcePreview } from './ui/source-preview.js';
 import { renderEmptyProjectWorkspace, renderProjectLoadError } from './views/workspace.js';
-import {
-  renderDirectoriesView,
-  renderDirectoryTree,
-  renderDirectorySearchResults,
-} from './views/directories.js';
+import { renderDirectoriesView } from './views/directories.js';
+import { renderDirectoryTree, renderDirectorySearchResults } from './ui/directory-navigation.js';
 import { renderFlowsView } from './views/flows.js';
 import { renderNounsView, renderNounDetails } from './views/nouns.js';
 import { renderAreasView } from './views/areas.js';
@@ -20,7 +17,7 @@ import {
 } from './views/presentations.js';
 import { renderArchitectureView, renderNodeDetails } from './views/architecture.js';
 import { renderAllAnalysesView } from './views/all-analyses.js';
-import { renderJobProgress } from './views/job-progress.js';
+import { renderJobProgress, renderLastAnalysis } from './views/job-progress.js';
 import { escapeHtml as escape } from './content.js';
 import {
   createJobDismissals,
@@ -32,7 +29,8 @@ import {
 import { setupSequenceZoom } from './sequence-diagram.js';
 import { routeGraphEdges } from './graph-routing.js';
 import { getAnalysisEntries } from './analysis-list.js';
-import { renderCodeScan } from './code-scan.js';
+import { buildScanDirectoryView, renderCodeScan } from './code-scan.js';
+import { renderScanLanguageRows } from './views/scan-languages.js';
 import { setupAsk } from './ask.js';
 import { setupDialogStack } from './dialog-stack.js';
 
@@ -50,8 +48,8 @@ const DEMO_SNAPSHOT_URL = `./project.json${new URL(import.meta.url).search}`;
 let demoCitations;
 let demoSourceFiles;
 let data;
-let expanded = new Set(['']);
-let query = '';
+let directoryNavigation = { expanded: new Set(['']), query: '' };
+let scanNavigation = { expanded: new Set(['']), query: '' };
 let sourceRequest = 0;
 const detailState = new Map();
 let diagramObserver;
@@ -75,11 +73,13 @@ let analysisActionPending = false;
 const analysisDrafts = new Map();
 const newAnalysisDialog = selectElement('#new-analysis-dialog');
 const newAnalysisForm = selectElement('#new-analysis-form');
+const scanLanguagesDialog = selectElement('#scan-languages-dialog');
 const presentationSlides = new Map();
 const modificationDrafts = new Map();
+const DEFAULT_PROJECT_TAB = 'code-scan';
 const PROJECT_TABS = [
+  DEFAULT_PROJECT_TAB,
   'directories',
-  'code-scan',
   'architecture',
   'areas',
   'flows',
@@ -120,18 +120,13 @@ function currentAskContext() {
         // Use the same first-flow fallback as the visible content.
         (flow) => flow.id === selection,
       ) || data.flows[0];
-  if (tab === 'directories')
-    selected =
-      flattenTree(data.tree).find(
-        // A missing directory is displayed as the project root by the directory view.
-        (entry) => entry.type === 'directory' && entry.path === selection,
-      ) || data.tree;
-  if (tab === 'code-scan')
-    selected =
-      data.codeScan?.directories.find(
-        // Code Scan defaults to its first directory containing source files.
-        (directory) => directory.path === selection,
-      ) || data.codeScan?.directories[0];
+  if (tab === 'directories' || tab === 'code-scan') {
+    const folder = flattenTree(data.tree).find(
+      // Both directory browsers display the root when a selected folder disappears.
+      (entry) => entry.type === 'directory' && entry.path === selection,
+    ) || data.tree;
+    selected = tab === 'code-scan' ? { path: folder.path } : folder;
+  }
   const LABELS = {
     directories: 'Directories',
     'code-scan': 'Code Scan',
@@ -204,7 +199,7 @@ function currentRoute() {
 
   return {
     id,
-    tab: PROJECT_TABS.includes(tab) ? tab : 'directories',
+    tab: PROJECT_TABS.includes(tab) ? tab : DEFAULT_PROJECT_TAB,
     selection: path,
   };
 }
@@ -289,34 +284,77 @@ function openAnalysisChanges() {
   if (!dialog.open) dialog.showModal();
 }
 
-// Render the selected directory and attach its search behavior.
+// Expand a deep-linked directory's ancestors so its row is visible in the tree.
+function revealDirectoryAncestors(path, expanded) {
+  const segments = path.split('/');
+  for (let index = 0; index < segments.length; index++)
+    expanded.add(segments.slice(0, index).join('/'));
+}
+
+// Filter or expand the current tree without replacing the folder contents or search input.
+function bindDirectoryNavigation(root, selected, state, makeUrl) {
+  const container = selectElement('#tree-container');
+
+  // Update only the list so typing or toggling a folder keeps its place in the view.
+  function refreshTree() {
+    const tree = renderDirectoryTree(root, selected, {
+      ...state, projectName: data.name, directoryUrl: makeUrl,
+    });
+    container.innerHTML = renderDirectorySearchResults(tree);
+  }
+
+  // Filter both matching directories and their ancestors while the query is active.
+  selectElement('#directory-search').addEventListener('input', (event) => {
+    state.query = event.target.value;
+    refreshTree();
+  });
+
+  // Keep branch expansion independent of selecting a folder.
+  container.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-expand]');
+    if (!toggle) return;
+    const path = toggle.dataset.expand;
+    if (state.expanded.has(path)) state.expanded.delete(path);
+    else state.expanded.add(path);
+    refreshTree();
+    container.querySelector(`[data-expand="${CSS.escape(path)}"]`)?.focus({ preventScroll: true });
+  });
+}
+
+// Render the selected directory and attach its navigation.
 function renderDirectories() {
   const node =
     flattenTree(data.tree).find(
       // A missing directory falls back to the project root.
       (entry) => entry.type === 'directory' && entry.path === currentRoute().selection,
     ) || data.tree;
-  const segments = node.path.split('/');
-  for (let index = 0; index < segments.length; index++)
-    expanded.add(segments.slice(0, index).join('/'));
+  revealDirectoryAncestors(node.path, directoryNavigation.expanded);
 
   selectElement('#view').innerHTML = renderDirectoriesView(data, node, {
-    query,
-    expanded,
+    ...directoryNavigation,
     projectUrl,
     actionsBusy: isAnalysisBusy(),
   });
-  // Refresh only navigation when the user filters directories.
-  selectElement('#directory-search').addEventListener('input', (event) => {
-    query = event.target.value;
-    const tree = renderDirectoryTree(data.tree, node.path, {
-      expanded,
-      query,
-      projectName: data.name,
-      directoryUrl,
-    });
-    selectElement('#tree-container').innerHTML = renderDirectorySearchResults(tree);
+  bindDirectoryNavigation(data.tree, node.path, directoryNavigation, directoryUrl);
+}
+
+// Render the selected source folder and keep the project-wide language breakdown in sync.
+function renderCodeScanView() {
+  const view = buildScanDirectoryView(data, currentRoute().selection);
+  const { root, selected, totals } = view;
+  if (scanNavigation.selection !== selected.path) {
+    revealDirectoryAncestors(selected.path, scanNavigation.expanded);
+    scanNavigation.expanded.add(selected.path);
+    scanNavigation.selection = selected.path;
+  }
+  // Link tree rows and subdirectory cards to the same bookmarkable Code Scan route.
+  const scanUrl = (path) => projectUrl('code-scan', path);
+  selectElement('#view').innerHTML = renderCodeScan(view, {
+    ...scanNavigation, projectName: data.name, directoryUrl: scanUrl,
   });
+  bindDirectoryNavigation(root, selected.path, scanNavigation, scanUrl);
+  selectElement('#scan-language-rows').innerHTML = renderScanLanguageRows(totals.languages);
+  if (!totals.files && scanLanguagesDialog.open) scanLanguagesDialog.close();
 }
 
 // Resolve a saved deck using the same default as its navigation and Ask context.
@@ -867,15 +905,8 @@ function render() {
   else if (tab === 'endpoints') renderEndpoints();
   else if (tab === 'sequences') renderSequences();
   else if (tab === 'presentations') renderPresentations();
-  else if (tab === 'code-scan') {
-    selectElement('#view').innerHTML = renderCodeScan(
-      data.codeScan,
-      currentRoute().selection,
-      data.name,
-      // Keep directory selections addressable through reloads and Back/Forward.
-      (path) => projectUrl('code-scan', path),
-    );
-  } else if (tab === 'all') renderAllAnalyses();
+  else if (tab === 'code-scan') renderCodeScanView();
+  else if (tab === 'all') renderAllAnalyses();
   else renderDirectories();
   if (IS_DEMO) updateDemoSourceControls(selectElement('#view'));
   ask.refresh();
@@ -911,7 +942,8 @@ const postJson = (url, body = {}) =>
   });
 
 // Build an API URL for the current project and optional action.
-const projectApiUrl = (action = '') => `/api/projects/${data.id}${action ? `/${action}` : ''}`;
+const projectApiUrl = (action = '', id = data.id) =>
+  `/api/projects/${id}${action ? `/${action}` : ''}`;
 
 // Show a request error in the project notice area.
 function showError(message) {
@@ -920,15 +952,25 @@ function showError(message) {
   `;
 }
 
+// Use registry progress for the selected project while its source scan is loading.
+function currentJobProject() {
+  const { id } = currentRoute();
+  if (data?.id === id) return data;
+
+  // The registry includes the latest job even before the full workspace is available.
+  return projects.find((project) => project.id === id);
+}
+
 // Tick only the elapsed label so the progress list and analysis view stay in place.
 function updateJobElapsedTime() {
   const timer = selectElement('#job-elapsed-time');
-  if (timer) timer.textContent = formatJobElapsed(data?.job);
+  if (timer) timer.textContent = formatJobElapsed(currentJobProject()?.job);
 }
 
 // Close a finished job's panel without changing its results or saved progress history.
 function dismissJobProgress() {
-  if (!data || !jobDismissals.dismiss(data.id, data.job)) return;
+  const project = currentJobProject();
+  if (!project || !jobDismissals.dismiss(project.id, project.job)) return;
   renderJob();
   const nextControl =
     selectElement('.analysis-actions > summary') || selectElement('#project-actions > summary');
@@ -982,7 +1024,7 @@ async function loadJobPrompts() {
     status.hidden = result.prompts.length > 0;
     selectElement('#job-prompts-content').hidden = !result.prompts.length;
     if (!result.prompts.length) {
-      const pending = ['queued', 'running'].includes(data?.job?.status);
+      const pending = ['queued', 'running'].includes(currentJobProject()?.job?.status);
       const message = pending
         ? 'The prompt will appear when the analysis stage starts.'
         : 'No saved prompt is available for this job.';
@@ -1021,10 +1063,11 @@ async function loadJobPrompts() {
 
 // Open the current job's exact input and its saved file location.
 function openJobPrompts() {
-  if (!data?.job) return;
+  const project = currentJobProject();
+  if (!project?.job) return;
   const dialog = selectElement('#job-prompts-dialog');
-  dialog.dataset.projectId = data.id;
-  dialog.dataset.jobId = data.job.id;
+  dialog.dataset.projectId = project.id;
+  dialog.dataset.jobId = project.job.id;
   selectElement('#job-prompts-status').textContent = 'Loading prompt…';
   selectElement('#job-prompts-status').hidden = false;
   selectElement('#job-prompts-content').hidden = true;
@@ -1041,14 +1084,21 @@ function renderJob() {
   clearInterval(jobElapsedTimer);
   clearTimeout(jobDismissalTimer);
   const panel = selectElement('#job-panel');
-  const job = data?.job;
+  const project = currentJobProject();
+  const job = project?.job;
+  selectElement('#last-analysis').disabled = !project || deletingProject;
+  const analysisDialog = selectElement('#last-analysis-dialog');
+  if (analysisDialog.open) {
+    if (analysisDialog.dataset.projectId === project?.id) updateLastAnalysisDialog(project);
+    else analysisDialog.close();
+  }
   const promptDialog = selectElement('#job-prompts-dialog');
   if (promptDialog.open) {
-    if (promptDialog.dataset.projectId !== data?.id || promptDialog.dataset.jobId !== job?.id)
+    if (promptDialog.dataset.projectId !== project?.id || promptDialog.dataset.jobId !== job?.id)
       promptDialog.close();
     else loadJobPrompts();
   }
-  if (!job || job.kind === 'index' || jobDismissals.isDismissed(data.id, job)) {
+  if (!job || job.kind === 'index' || jobDismissals.isDismissed(project.id, job)) {
     panel.innerHTML = '';
     delete panel.dataset.signature;
     delete panel.dataset.jobId;
@@ -1059,15 +1109,15 @@ function renderJob() {
   const busy = ['queued', 'running'].includes(job.status);
   const completed = job.status === 'completed';
   const messages = getJobMessages(job);
-  const resultLinks = getJobAnalysisTargets(data).map(
+  const resultLinks = getJobAnalysisTargets(project).map(
     // Open the active analysis view or its saved result from any other tab.
     (target) => ({
-      href: projectUrl(target.tab, target.selection),
+      href: projectUrl(target.tab, target.selection, project.id),
       label: target.label,
     }),
   );
   const signature = JSON.stringify([
-    data.id,
+    project.id,
     job.id,
     job.kind,
     job.assistant,
@@ -1142,7 +1192,7 @@ function updateHeader() {
 
   for (const tab of PROJECT_TABS) selectElement(`#tab-${tab}`).href = projectUrl(tab);
 
-  selectElement('.brand').href = projectUrl('directories');
+  selectElement('.brand').href = projectUrl(DEFAULT_PROJECT_TAB);
   const messages = [];
   if (data.warnings?.length) messages.push(data.warnings.join(' '));
   selectElement('#notice').innerHTML = messages.length
@@ -1155,8 +1205,19 @@ function updateHeader() {
 
 // Reload the registered projects and update the project picker.
 async function loadProjects() {
-  projects = (await fetchJson('/api/projects')).projects;
-  renderProjectPicker();
+  const sequence = loadSequence;
+  const result = await fetchJson('/api/projects');
+  if (sequence !== loadSequence) return;
+
+  const sameOptions = projects.length > 0 && projects.length === result.projects.length &&
+    result.projects.every(
+      // Keep the native picker open when only job metadata changes.
+      (project, index) =>
+        project.id === projects[index].id && project.name === projects[index].name,
+    );
+  projects = result.projects;
+  if (!sameOptions) renderProjectPicker();
+  if (currentRoute().id !== data?.id) renderJob();
 }
 
 // Populate the project picker from the current registry or the exported project.
@@ -1174,12 +1235,15 @@ function renderProjectPicker() {
         <option value="">No projects yet</option>
       `;
   selectElement('#project-picker').disabled = IS_DEMO || !projects.length;
-  if (data) selectElement('#project-picker').value = data.id;
+  const { id } = currentRoute();
+  if (id) selectElement('#project-picker').value = id;
 }
 
 // Render the static snapshot or load the current local project and poll active jobs.
 async function loadCurrentProject({ quiet = false } = {}) {
   if (deletingProject) return;
+  if (scanLanguagesDialog.open && scanLanguagesDialog.dataset.route !== currentRouteLocation())
+    scanLanguagesDialog.close();
   if (newAnalysisDialog.open && newAnalysisDialog.dataset.route !== currentRouteLocation())
     newAnalysisDialog.close();
   if (IS_DEMO) return render();
@@ -1187,6 +1251,15 @@ async function loadCurrentProject({ quiet = false } = {}) {
   const sequence = ++loadSequence;
   const id = currentRoute().id;
   if (!id) return;
+
+  if (!quiet) {
+    selectElement('#project-picker').value = id;
+    renderJob();
+  }
+  // Refresh picker metadata independently so a slow scan cannot hold up the progress card.
+  const registryUpdate = loadProjects().catch(() => {
+    // The last registry remains usable and the project response also includes its job.
+  });
 
   try {
     const next = await fetchJson(`/api/projects/${id}`);
@@ -1199,8 +1272,8 @@ async function loadCurrentProject({ quiet = false } = {}) {
       previous?.sourceVersion !== next.sourceVersion ||
       previous?.job?.status !== next.job?.status;
     if (previous?.id !== next.id) {
-      expanded = new Set(['']);
-      query = '';
+      directoryNavigation = { expanded: new Set(['']), query: '' };
+      scanNavigation = { expanded: new Set(['']), query: '' };
       detailState.clear();
       selectElement('#source-dialog').close();
       selectElement('#action-dialog').close('no');
@@ -1218,8 +1291,6 @@ async function loadCurrentProject({ quiet = false } = {}) {
       /* Preference storage is optional. */
     }
 
-    await loadProjects();
-    if (sequence !== loadSequence || id !== currentRoute().id) return;
     updateHeader();
     if (
       previous?.id === next.id &&
@@ -1257,7 +1328,9 @@ async function loadCurrentProject({ quiet = false } = {}) {
     if (sequence !== loadSequence || id !== currentRoute().id) return;
     showError(error.message);
     if (!data || data.id !== id) selectElement('#view').innerHTML = renderProjectLoadError();
-    if (quiet)
+    await registryUpdate;
+    if (sequence !== loadSequence || id !== currentRoute().id) return;
+    if (quiet || ['queued', 'running'].includes(currentJobProject()?.job?.status))
       pollTimer = setTimeout(
         // Retry a failed background poll after a short delay.
         () => loadCurrentProject({ quiet: true }),
@@ -1450,6 +1523,7 @@ function promptForAnalysisModification(kind, id) {
 async function runAnalysisAction(action, kind, id) {
   if (
     !data ||
+    data.id !== currentRoute().id ||
     analysisActionPending ||
     deletingProject ||
     ['queued', 'running'].includes(data.job?.status)
@@ -1466,14 +1540,12 @@ async function runAnalysisAction(action, kind, id) {
     if (action === 'modify' && !prompt) return;
     if (data?.id !== projectId || currentRouteLocation() !== pathname) return;
     render();
-    const url =
-      kind === 'directories' && !data.hasDirectoryAnalysis && action === 'rerun'
-        ? `/api/projects/${projectId}/directories`
-        : analysisActionUrl(projectId, kind, id, action);
+    const url = action === 'run' ? projectApiUrl(kind, projectId)
+      : analysisActionUrl(projectId, kind, id, action);
     const result = await postJson(url, action === 'modify' ? { prompt } : {});
     if (action === 'modify') modificationDrafts.delete(`${projectId}:${kind}:${id}`);
     if (data?.id !== projectId || currentRoute().id !== projectId) return;
-    if (['rerun', 'modify'].includes(action)) data.job = result;
+    if (['run', 'rerun', 'modify'].includes(action)) data.job = result;
     else if (currentRouteLocation() === pathname)
       history.replaceState(
         null,
@@ -1488,26 +1560,29 @@ async function runAnalysisAction(action, kind, id) {
     if (data?.id === currentRoute().id) {
       render();
       if (data.id === projectId)
-        selectElement('.analysis-actions > summary')?.focus({ preventScroll: true });
+        selectElement('.analysis-actions > summary, [data-analysis-action="run"]')
+          ?.focus({ preventScroll: true });
     }
   }
 }
 
 // Confirm, submit, or retry a project job and refresh its state.
 async function runAction(action) {
-  if (!data || deletingProject || analysisActionPending) return;
-  const projectId = data.id;
+  const project = ['retry', 'cancel'].includes(action) ? currentJobProject() : data;
+  if (!project || project.id !== currentRoute().id || deletingProject || analysisActionPending)
+    return;
+  const projectId = project.id;
 
   try {
     if (action === 'delete' && !(await confirmProjectDeletion())) return;
-    if (data?.id !== projectId || blockDemoAction()) return;
+    if (currentRoute().id !== projectId || blockDemoAction()) return;
     if (action === 'delete') {
       await deleteCurrentProject(projectId);
 
       return;
     }
     if (action === 'retry') {
-      const job = data.job;
+      const job = project.job;
       await postJson(
         job.analysisId
           ? analysisActionUrl(
@@ -1525,6 +1600,7 @@ async function runAction(action) {
                     .includes(job.kind)
                     ? job.kind
                     : 'analysis',
+              projectId,
             ),
         job.modificationPrompt
           ? { prompt: job.modificationPrompt }
@@ -1537,7 +1613,7 @@ async function runAction(action) {
                 : {},
       );
     } else {
-      const result = await postJson(projectApiUrl(action));
+      const result = await postJson(projectApiUrl(action, projectId));
       if (['directories', 'endpoints'].includes(action) && data?.id === projectId)
         data.job = result;
     }
@@ -1552,6 +1628,7 @@ async function runAction(action) {
 async function deleteCurrentProject(id) {
   deletingProject = true;
   selectElement('#project-info').disabled = true;
+  selectElement('#last-analysis').disabled = true;
   clearTimeout(pollTimer);
   ++loadSequence;
   selectElement('#delete-project').disabled = true;
@@ -1570,7 +1647,7 @@ async function deleteCurrentProject(id) {
       history.replaceState(
         null,
         '',
-        projects.length ? projectUrl('directories', '', projects[0].id) : '/',
+        projects.length ? projectUrl(DEFAULT_PROJECT_TAB, '', projects[0].id) : '/',
       );
       try {
         localStorage.removeItem('codescope-project');
@@ -1605,6 +1682,7 @@ function renderEmptyWorkspace() {
   selectElement('#project-actions').open = false;
   selectElement('#project-actions').hidden = true;
   selectElement('#project-info-dialog').close();
+  selectElement('#last-analysis-dialog').close();
   selectElement('#project-info-title').textContent = '';
   selectElement('#project-path').textContent = '';
   selectElement('#project-path').title = '';
@@ -1627,7 +1705,7 @@ function renderEmptyWorkspace() {
     'all-count',
   ])
     selectElement(`#${counter}`).textContent = '0';
-  for (const button of ['project-info', 'rename-project', 'delete-project'])
+  for (const button of ['project-info', 'last-analysis', 'rename-project', 'delete-project'])
     selectElement(`#${button}`).disabled = true;
   selectElement('#view').innerHTML = renderEmptyProjectWorkspace();
 }
@@ -1683,6 +1761,30 @@ function showProjectInfo() {
   selectElement('#project-actions > summary').focus();
   selectElement('#project-info-body').scrollTop = 0;
   selectElement('#project-info-dialog').showModal();
+}
+
+// Refresh the open report when a poll delivers new progress, preserving text selection otherwise.
+function updateLastAnalysisDialog(project) {
+  selectElement('#last-analysis-project').textContent = project.name;
+  const body = selectElement('#last-analysis-body');
+  const job = project.job;
+  const revision = JSON.stringify([project.id, job?.id, job?.updatedAt, job?.status]);
+  if (body.dataset.revision === revision) return;
+  body.innerHTML = renderLastAnalysis(job, JOB_TYPE_LABELS);
+  body.dataset.revision = revision;
+}
+
+// Open the selected project's latest analysis independently of progress-card dismissal.
+function showLastAnalysis() {
+  const project = currentJobProject();
+  if (!project || deletingProject) return;
+  selectElement('#project-actions').open = false;
+  selectElement('#project-actions > summary').focus();
+  const dialog = selectElement('#last-analysis-dialog');
+  dialog.dataset.projectId = project.id;
+  updateLastAnalysisDialog(project);
+  dialog.showModal();
+  selectElement('#last-analysis-body').scrollTop = 0;
 }
 
 // Open display-name editing for the current project with its name selected.
@@ -1890,18 +1992,8 @@ async function initializeDemo() {
   projects = [data];
   renderProjectPicker();
   selectElement('.demo-label').hidden = false;
-  const populated = data.architectures.filter(
-    // Empty diagrams have no components for a visitor to explore.
-    (graph) => graph.nodes.length,
-  );
-  const overview = populated.find(
-    // Prefer the populated system overview as the first screen of the demo.
-    (graph) => graph.id === 'overview',
-  ) || populated[0];
-  if (!location.hash.startsWith('#/')) {
-    const url = overview ? projectUrl('architecture', overview.id) : projectUrl('directories');
-    history.replaceState(null, '', url);
-  }
+  if (!location.hash.startsWith('#/'))
+    history.replaceState(null, '', projectUrl(DEFAULT_PROJECT_TAB));
   updateHeader();
   render();
 }
@@ -1996,9 +2088,11 @@ document.addEventListener('click', (event) => {
   const menuAction = event.target.closest('[data-analysis-action]');
   if (menuAction) {
     if (menuAction.disabled) return;
-    const menu = menuAction.closest('details');
-    menu.open = false;
-    menu.querySelector('summary').focus({ preventScroll: true });
+    const menu = menuAction.closest('.analysis-actions');
+    if (menu) {
+      menu.open = false;
+      menu.querySelector('summary').focus({ preventScroll: true });
+    }
     runAnalysisAction(
       menuAction.dataset.analysisAction,
       menuAction.dataset.analysisKind,
@@ -2070,6 +2164,13 @@ document.addEventListener('click', (event) => {
     return;
   }
 
+  if (event.target.closest('[aria-controls="scan-languages-dialog"]')) {
+    if (data?.id !== currentRoute().id || currentRoute().tab !== 'code-scan') return;
+    scanLanguagesDialog.dataset.route = currentRouteLocation();
+    scanLanguagesDialog.showModal();
+    return;
+  }
+
   if (event.target.closest('[data-scan-refresh]')) {
     if (blockDemoAction()) return;
     const button = event.target.closest('[data-scan-refresh]');
@@ -2091,25 +2192,6 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('[data-analysis-changes]')) openAnalysisChanges();
   const node = event.target.closest('button[data-node]');
   if (node) openNodeDetails(node.dataset.node);
-  const toggle = event.target.closest('[data-expand]');
-  if (toggle) {
-    const path = toggle.dataset.expand;
-    if (expanded.has(path)) expanded.delete(path);
-    else expanded.add(path);
-    const selected =
-      flattenTree(data.tree).find(
-        // Retain the selected directory while updating expanded tree nodes.
-        (entry) => entry.path === currentRoute().selection,
-      )?.path || '';
-    selectElement('#tree-container').innerHTML = renderDirectorySearchResults(
-      renderDirectoryTree(data.tree, selected, {
-        expanded,
-        query,
-        projectName: data.name,
-        directoryUrl,
-      }),
-    );
-  }
 });
 
 // Switch between the actual inputs generated for this job's analysis stages.
@@ -2333,6 +2415,7 @@ selectElement('#copy-data-directory').addEventListener('click', copyDataDirector
 
 // Open project metadata from the first item in its overflow menu.
 selectElement('#project-info').addEventListener('click', showProjectInfo);
+selectElement('#last-analysis').addEventListener('click', showLastAnalysis);
 
 // Dismiss project info and restore focus to the project's overflow trigger.
 selectElement('#close-project-info').addEventListener('click', () =>
@@ -2394,11 +2477,11 @@ selectElement('#close-project').addEventListener('click', () =>
 selectElement('#project-dialog').addEventListener('click', (event) => {
   if (event.target === selectElement('#project-dialog')) selectElement('#project-dialog').close();
 });
-// Navigate to the selected project while keeping the current view.
+// Open each selected project on its local source inventory.
 selectElement('#project-picker').addEventListener('change', (event) =>
-  navigate(projectUrl(currentRoute().tab, '', event.target.value)),
+  navigate(projectUrl(DEFAULT_PROJECT_TAB, '', event.target.value)),
 );
-// Register the entered project and open its directory view.
+// Register the project and open Code Scan without requiring an assistant.
 selectElement('#project-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (directoryPickerRequest || blockDemoAction()) return;
@@ -2407,25 +2490,13 @@ selectElement('#project-form').addEventListener('submit', async (event) => {
   selectElement('#project-form-error').textContent = '';
 
   try {
-    const assistant = await fetchJson('/api/runner');
-    if (!selectElement('#project-dialog').open) return;
-    if (!assistant.selected) {
-      if (assistant.ready.length) {
-        await showAppSettings();
-      } else {
-        selectElement('#project-form-error').textContent = assistant.message;
-      }
-      return;
-    }
-
     const project = await postJson('/api/projects', {
       path: selectElement('#project-directory').value.trim(),
       name: selectElement('#new-project-name').value.trim(),
     });
     selectElement('#project-dialog').close();
     selectElement('#project-form').reset();
-    await loadProjects();
-    await navigate(projectUrl('directories', '', project.id));
+    await navigate(projectUrl(DEFAULT_PROJECT_TAB, '', project.id));
   } catch (error) {
     selectElement('#project-form-error').textContent = error.message;
   } finally {
@@ -2452,6 +2523,12 @@ newAnalysisDialog.addEventListener('click', (event) => {
 newAnalysisDialog.addEventListener('close', () => {
   if (!newAnalysisDialog.open && newAnalysisDialog.dataset.route === currentRouteLocation())
     selectElement('[data-new-analysis]:enabled')?.focus({ preventScroll: true });
+});
+
+// Restore focus when polling replaced the Languages button while its dialog was open.
+scanLanguagesDialog.addEventListener('close', () => {
+  if (!scanLanguagesDialog.open && scanLanguagesDialog.dataset.route === currentRouteLocation())
+    selectElement('[aria-controls="scan-languages-dialog"]')?.focus({ preventScroll: true });
 });
 
 // Restore the current project view after browser history navigation.

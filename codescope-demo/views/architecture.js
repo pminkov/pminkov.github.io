@@ -124,8 +124,9 @@ export function renderArchitectureView(project, graph, { projectUrl, actionsBusy
   const views = project.architectures || [];
   const navigation = renderArchitectureNavigation(views, graph, { actionsBusy, projectUrl });
   if (!graph) {
-    const busy = ['queued', 'running'].includes(project.job?.status);
-    const message = busy
+    const generatingDiagram = ['initial', 'architecture'].includes(project.job?.kind) &&
+      ['queued', 'running'].includes(project.job.status);
+    const message = generatingDiagram
       ? 'Analysis is in progress. Saved diagrams will appear here as they finish.'
       : 'Ask a question to diagram a subsystem, boundary, or dependency.';
     return /* HTML */ `
