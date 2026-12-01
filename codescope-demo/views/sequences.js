@@ -1,7 +1,6 @@
 import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
-import { renderSavedAnalysisListHeader } from '../ui/new-analysis.js';
 import {
   renderAnalysisControls,
   renderAnalysisFreshness,
@@ -71,7 +70,7 @@ export function renderSequencesView(project, selected, { projectUrl, actionsBusy
       <div class="sidebar-heading">
         <h2>Sequence diagrams</h2>
       </div>
-      ${renderSavedAnalysisListHeader('sequences', analyses.length, actionsBusy)}
+      <h3 class="tiny-label saved-analysis-count">${analyses.length} SAVED</h3>
       <div class="flow-options">
         ${analyses
           .map(

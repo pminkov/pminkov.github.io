@@ -33,6 +33,9 @@ const ICONS = {
   scan: /* HTML */ `
     <path d="M4 7V4h3m10 0h3v3m0 10v3h-3M7 20H4v-3M7 8h10M7 12h10M7 16h6" />
   `,
+  plus: /* HTML */ `
+    <path d="M12 5v14M5 12h14" />
+  `,
   search: /* HTML */ `
     <circle cx="10.5" cy="10.5" r="6.5" />
     <path d="m16 16 4 4" />

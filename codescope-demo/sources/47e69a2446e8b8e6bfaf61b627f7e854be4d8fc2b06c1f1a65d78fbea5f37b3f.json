@@ -1,0 +1,1 @@
+{"content":"apiVersion: 1\ndatasources:\n  - name: k6influxdb\n    type: influxdb\n    access: proxy\n    database: k6\n    url: http://influxdb:8086\n    isDefault: true\n"}

@@ -1,7 +1,6 @@
 import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderSourceButton, renderSourceDisclosure } from '../ui/source-links.js';
-import { renderNewAnalysisButton, renderSavedAnalysisListHeader } from '../ui/new-analysis.js';
 import {
   renderAnalysisControls,
   renderAnalysisFreshness,
@@ -143,7 +142,6 @@ export function renderFlowsView(project, selected, { detailState, projectUrl, ac
           Describe a user action, request, or process to trace. CodeScope will inspect this project
           and create a source-linked walkthrough.
         </p>
-        ${renderNewAnalysisButton('flows', actionsBusy)}
       </article>
     `;
   }
@@ -175,7 +173,7 @@ export function renderFlowsView(project, selected, { detailState, projectUrl, ac
           <h2>Code flows</h2>
         </div>
         <p class="sidebar-description">From a user action to the code that makes it happen.</p>
-        ${renderSavedAnalysisListHeader('flows', project.flows.length, actionsBusy)}
+        <h3 class="tiny-label saved-analysis-count">${project.flows.length} SAVED</h3>
         <div class="flow-options">
           ${project.flows
             .map(

@@ -72,11 +72,10 @@ function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actio
         <p class="lead">${project.hasDirectoryAnalysis ? formatText(node.description)
           : 'Run a directory analysis to add AI explanations to the project’s folder tree.'}</p>
       </div>
-      ${renderAnalysisControls('directories', 'directories', {
+      ${project.hasDirectoryAnalysis ? renderAnalysisControls('directories', 'directories', {
         busy: actionsBusy,
-        hasDirectoryAnalysis: project.hasDirectoryAnalysis,
         review: project.directoryReview,
-      })}
+      }) : ''}
     </div>
     ${freshness ? /* HTML */ `
       <div class="directory-analysis-controls">

@@ -1,0 +1,1 @@
+{"content":"export enum Phases {\n  SINGLE_FRESH = \"single-fresh\",\n  SINGLE_RESTARTED = \"single-restarted\",\n  SINGLE_SNAPSHOT = \"single-snapshot\",\n  MULTI_FRESH = \"multi-fresh\",\n  MULTI_RESTARTED = \"multi-restarted\",\n  MULTI_SNAPSHOT = \"multi-snapshot\",\n  NO_PHASE = \"no-phase\",\n}\n\nexport enum Filters {\n  SECRETS = \"secrets - \",\n}"}

@@ -1,13 +1,15 @@
-// Locate an active analysis view or the exact saved result of a completed job.
+// Link progress to an available type tab or the exact saved result of a completed job.
 export function getJobAnalysisTargets(project) {
   const job = project?.job;
   if (!['queued', 'running', 'completed'].includes(job?.status)) return [];
   const active = ['queued', 'running'].includes(job.status);
   if (job.kind === 'endpoints')
-    return active || project.endpointAnalyses?.length
+    return (project.endpointAnalyses?.length ?? (active && job.analysisId))
       ? [{ tab: 'endpoints', selection: '', label: 'Open analysis' }] : [];
   const targets = [];
-  if (['initial', 'directories'].includes(job.kind) && (active || project.hasDirectoryAnalysis))
+  const hasDirectories = project.hasDirectoryAnalysis ??
+    (active && job.analysisId === 'directories');
+  if (['initial', 'directories'].includes(job.kind) && hasDirectories)
     targets.push({ tab: 'directories', selection: '', label: 'Open directories' });
 
   const KINDS = {
@@ -30,8 +32,8 @@ export function getJobAnalysisTargets(project) {
   );
   // A running revision already identifies its saved result before the source scan returns.
   const hasTarget = exists || (active && !analyses && job.analysisId);
-  // New runs can open their view before a saved result exists.
-  if (exists || active) targets.push({
+  // A first run has no type tab until it saves a result.
+  if (hasTarget || (active && analyses?.length)) targets.push({
     tab, selection: hasTarget ? id : '',
     label: job.kind === 'initial' ? 'Open architecture' : 'Open analysis',
   });

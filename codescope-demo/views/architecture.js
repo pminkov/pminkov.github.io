@@ -1,7 +1,6 @@
 import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
-import { renderSavedAnalysisListHeader } from '../ui/new-analysis.js';
 import {
   renderAnalysisControls,
   renderAnalysisFreshness,
@@ -47,15 +46,15 @@ function renderGraphNode(node) {
   `;
 }
 
-// Show the saved architecture diagrams and the action for creating another.
-function renderArchitectureNavigation(views, selected, { actionsBusy, projectUrl }) {
+// List the saved diagrams with their architecture questions.
+function renderArchitectureNavigation(views, selected, projectUrl) {
   return /* HTML */ `
     <aside class="sidebar architecture-sidebar" aria-label="Architecture navigation">
       <div class="sidebar-heading">
         <h2>Architecture views</h2>
       </div>
       <p class="sidebar-description">Explore the whole system or focus on a smaller part.</p>
-      ${renderSavedAnalysisListHeader('architecture', views.length, actionsBusy)}
+      <h3 class="tiny-label saved-analysis-count">${views.length} SAVED</h3>
       <div class="flow-options">
         ${views
           .map(
@@ -122,7 +121,7 @@ function groupGraphLevels(graph) {
 // Compose a saved architecture diagram and its evidence.
 export function renderArchitectureView(project, graph, { projectUrl, actionsBusy }) {
   const views = project.architectures || [];
-  const navigation = renderArchitectureNavigation(views, graph, { actionsBusy, projectUrl });
+  const navigation = renderArchitectureNavigation(views, graph, projectUrl);
   if (!graph) {
     const generatingDiagram = ['initial', 'architecture'].includes(project.job?.kind) &&
       ['queued', 'running'].includes(project.job.status);

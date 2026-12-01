@@ -1,0 +1,1 @@
+{"content":"function isStringifiable(data: unknown): data is { toString(): string } {\n  return (\n    data !== null &&\n    (typeof data === \"string\" ||\n      typeof data === \"number\" ||\n      typeof data === \"boolean\" ||\n      (typeof data === \"object\" && typeof data.toString === \"function\"))\n  );\n}\n\nexport { isStringifiable };\n"}

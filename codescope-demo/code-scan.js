@@ -1,6 +1,8 @@
 import { escapeHtml as escape } from './content.js';
 import { renderIcon } from './ui/icons.js';
-import { renderDirectoryNavigation, renderSubdirectories } from './ui/directory-navigation.js';
+import {
+  renderDirectoryBreadcrumb, renderDirectoryNavigation, renderSubdirectories,
+} from './ui/directory-navigation.js';
 import { summarizeScanLanguages } from './views/scan-languages.js';
 
 const CODE_SCAN_LABEL = /* HTML */ `
@@ -101,6 +103,15 @@ function renderDirectoryFiles(files) {
   `;
 }
 
+// Format recursive source counts, identifying totals that omit unreadable files.
+function formatScanCounts({ fileCount, lines, missing }) {
+  const files = fileCount.toLocaleString() + (fileCount === 1 ? ' source file' : ' source files');
+  if (missing && missing === fileCount) return files + ' · line count unavailable';
+
+  const unit = lines === 1 ? 'line' : 'lines';
+  return files + ' · ' + lines.toLocaleString() + (missing ? ' known ' : ' ') + unit;
+}
+
 // Join local scan results to the indexed tree, keeping every folder and file navigable.
 export function buildScanDirectoryView(project, selection) {
   const directories = project.codeScan?.directories || [];
@@ -112,15 +123,23 @@ export function buildScanDirectoryView(project, selection) {
 
   // Count scanned files up the hierarchy while keeping direct file inventories separate.
   function visitDirectory({ path, name, children }) {
-    const node = { path, name, type: 'directory', children: [], files: [], fileCount: 0 };
+    const node = {
+      path, name, type: 'directory', children: [], files: [], fileCount: 0, lines: 0, missing: 0,
+    };
     for (const entry of children) {
       if (entry.type === 'directory') {
         const child = visitDirectory(entry);
         node.children.push(child);
         node.fileCount += child.fileCount;
+        node.lines += child.lines;
+        node.missing += child.missing;
       } else {
         const scan = scannedFiles.get(entry.path);
-        if (scan) node.fileCount++;
+        if (scan) {
+          node.fileCount++;
+          if (scan.lines == null) node.missing++;
+          else node.lines += scan.lines;
+        }
         node.files.push(scan || entry);
       }
     }
@@ -179,15 +198,12 @@ export function renderCodeScan({ root, selected, totals }, treeOptions) {
         <div class="content-heading">
           <div>
             ${CODE_SCAN_LABEL}
-            <h2>${escape(selected.path || projectName)}</h2>
-            <p class="lead">
-              ${selected.fileCount} source ${selected.fileCount === 1 ? 'file' : 'files'}
-              in this folder and its subdirectories.
-            </p>
+            ${renderDirectoryBreadcrumb(selected.path, projectName, directoryUrl)}
+            <p class="lead">${formatScanCounts(selected)}</p>
           </div>
           <button type="button" class="button" data-scan-refresh>Rescan</button>
         </div>
-        ${renderSubdirectories(selected.children, directoryUrl, 'source file')}
+        ${renderSubdirectories(selected.children, directoryUrl, formatScanCounts)}
         <section class="files-section">
           <div class="section-label">
             <h3>Files in this directory</h3>

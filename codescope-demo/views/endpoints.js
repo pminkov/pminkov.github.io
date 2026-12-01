@@ -52,7 +52,7 @@ function renderEndpointServer(server) {
   `;
 }
 
-// Render the project-wide inventory or its initial discovery control.
+// Render the project-wide inventory and its source evidence.
 function renderEndpointsContent(project, selected, actionsBusy) {
   if (!selected) return /* HTML */ `
     <span class="eyebrow">ENDPOINTS</span>
@@ -61,14 +61,6 @@ function renderEndpointsContent(project, selected, actionsBusy) {
       Discover every server and its HTTP API routes, grouped by server.
       Each endpoint includes its method, path, behavior, and links to the source.
     </p>
-    <button
-      class="button analysis-generate"
-      type="button"
-      data-action="endpoints"
-      ${actionsBusy ? 'disabled' : ''}
-    >
-      Discover endpoints
-    </button>
   `;
 
   const count = selected.servers.reduce(
@@ -116,7 +108,7 @@ function renderEndpointsContent(project, selected, actionsBusy) {
   `;
 }
 
-// Show a single project-wide endpoint inventory with discovery and rerun controls.
+// Show a single project-wide endpoint inventory with its saved-result actions.
 export function renderEndpointsView(project, selected, { actionsBusy }) {
   return /* HTML */ `
     <div class="workspace endpoints-workspace">

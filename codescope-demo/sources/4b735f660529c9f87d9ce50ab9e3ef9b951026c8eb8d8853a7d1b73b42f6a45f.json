@@ -1,0 +1,1 @@
+{"content":"#include <chrono>\n\nextern thread_local int64_t write_log_index;\n\n// These are used for circuit breaking search requests\n// NOTE: if you fork off main search thread, care must be taken to initialize these from parent thread values\nextern thread_local uint64_t search_begin_us;\nextern thread_local uint64_t search_stop_us;\nextern thread_local bool search_cutoff;"}

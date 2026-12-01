@@ -2,7 +2,6 @@ import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderPresentationDiagram } from '../ui/presentation-diagram.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
-import { renderNewAnalysisButton, renderSavedAnalysisListHeader } from '../ui/new-analysis.js';
 import {
   renderAnalysisControls,
   renderAnalysisFreshness,
@@ -66,7 +65,6 @@ export function renderPresentationsView(project, selected, {
       <div class="presentation-types" aria-label="Available diagram types">
         <span>System maps</span><span>Request journeys</span><span>Module details</span>
       </div>
-      ${renderNewAnalysisButton('presentations', actionsBusy)}
     </article>
   `;
   const slide = selected.slides[slideIndex];
@@ -79,7 +77,7 @@ export function renderPresentationsView(project, selected, {
           <h2>Presentations</h2>
         </div>
         <p class="sidebar-description">Explore your codebase through slides and diagrams.</p>
-        ${renderSavedAnalysisListHeader('presentations', project.presentations.length, actionsBusy)}
+        <h3 class="tiny-label saved-analysis-count">${project.presentations.length} SAVED</h3>
         <nav class="flow-options presentation-decks" aria-label="Saved presentations">
           ${project.presentations.map(
             // Keep every saved deck independently addressable and selectable.

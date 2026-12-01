@@ -60,7 +60,7 @@ export function renderAllAnalysesView(project, projectUrl) {
               <div class="all-analyses-empty">
                 <h3>No saved analyses yet</h3>
                 <p>
-                  Run an analysis from any of the other tabs. Completed results will appear here.
+                  Choose a type in New Analysis to create your first result.
                 </p>
               </div>
             `

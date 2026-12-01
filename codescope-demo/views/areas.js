@@ -1,7 +1,6 @@
 import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
-import { renderSavedAnalysisListHeader } from '../ui/new-analysis.js';
 import {
   renderAnalysisControls,
   renderAnalysisFreshness,
@@ -47,8 +46,8 @@ function renderAreaCard(area, childCounts, selectedId, projectUrl) {
   `;
 }
 
-// Show saved maps beside the action for creating a new area map.
-function renderAreasNavigation(project, selected, { actionsBusy, projectUrl }) {
+// List the saved maps and highlight the current selection.
+function renderAreasNavigation(project, selected, { projectUrl }) {
   const analyses = project.areaAnalyses || [];
 
   return /* HTML */ `
@@ -57,7 +56,7 @@ function renderAreasNavigation(project, selected, { actionsBusy, projectUrl }) {
         <h2>Areas</h2>
       </div>
       <p class="sidebar-description">Explore the pieces that make up your application.</p>
-      ${renderSavedAnalysisListHeader('areas', analyses.length, actionsBusy)}
+      <h3 class="tiny-label saved-analysis-count">${analyses.length} SAVED</h3>
       <div class="flow-options">
         ${analyses.map(
           // Saved maps always open at their top level.

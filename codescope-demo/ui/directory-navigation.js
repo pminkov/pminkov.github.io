@@ -1,6 +1,31 @@
 import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from './icons.js';
 
+// Link each path segment to its directory, starting at the project root.
+export function renderDirectoryBreadcrumb(path, projectName, directoryUrl) {
+  if (!path) return `<h2>${escape(projectName)}</h2>`;
+
+  const segments = path.split('/');
+  const links = [`<a href="${escape(directoryUrl(''))}">${escape(projectName)}</a>`];
+  let target = '';
+  for (const segment of segments) {
+    target = target ? target + '/' + segment : segment;
+    const current = target === path ? ' aria-current="page"' : '';
+    links.push(/* HTML */ `
+      <span>
+        ${renderIcon('chevron')}
+        <a href="${escape(directoryUrl(target))}"${current}>${escape(segment)}</a>
+      </span>
+    `);
+  }
+
+  return /* HTML */ `
+    <nav class="directory-breadcrumb" aria-label="Directory path">
+      <h2>${links.join(' ')}</h2>
+    </nav>
+  `;
+}
+
 // Match a directory or any descendant against the search query.
 function treeMatches(node, query) {
   return (
@@ -72,8 +97,13 @@ export function renderDirectoryTree(node, selected, options, depth = 0) {
   `;
 }
 
+// Format the file total for a directory in the project browser.
+function formatFileCount({ fileCount }) {
+  return fileCount + (fileCount === 1 ? ' file' : ' files');
+}
+
 // Render a subdirectory card with its description and file count.
-function renderDirectoryCard(child, directoryUrl, fileLabel) {
+function renderDirectoryCard(child, directoryUrl, formatCounts) {
   const SLASH = '<span class="slash">/</span>';
 
   return /* HTML */ `
@@ -86,7 +116,7 @@ function renderDirectoryCard(child, directoryUrl, fileLabel) {
       </div>
       ${child.description ? `<p>${formatText(child.description)}</p>` : ''}
       <span class="file-count">
-        ${child.fileCount} ${escape(fileLabel)}${child.fileCount === 1 ? '' : 's'}
+        ${escape(formatCounts(child))}
       </span>
     </a>
   `;
@@ -127,7 +157,7 @@ export function renderDirectoryNavigation(root, selected, options) {
 }
 
 // Link immediate child folders to their view and show their recursive file counts.
-export function renderSubdirectories(folders, directoryUrl, fileLabel = 'file') {
+export function renderSubdirectories(folders, directoryUrl, formatCounts = formatFileCount) {
   if (!folders.length) return '';
   return /* HTML */ `
     <section class="subdirectories">
@@ -138,7 +168,7 @@ export function renderSubdirectories(folders, directoryUrl, fileLabel = 'file') 
       <div class="folder-cards">
         ${folders.map(
           // Use the current view's route for each immediate child.
-          (child) => renderDirectoryCard(child, directoryUrl, fileLabel),
+          (child) => renderDirectoryCard(child, directoryUrl, formatCounts),
         ).join('')}
       </div>
     </section>

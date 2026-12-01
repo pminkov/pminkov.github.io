@@ -17,6 +17,7 @@ import {
 } from './views/presentations.js';
 import { renderArchitectureView, renderNodeDetails } from './views/architecture.js';
 import { renderAllAnalysesView } from './views/all-analyses.js';
+import { renderNewAnalysisView } from './views/new-analysis.js';
 import { renderJobProgress, renderLastAnalysis } from './views/job-progress.js';
 import { escapeHtml as escape } from './content.js';
 import {
@@ -28,7 +29,9 @@ import {
 } from './job-progress.js';
 import { setupSequenceZoom } from './sequence-diagram.js';
 import { routeGraphEdges } from './graph-routing.js';
-import { getAnalysisEntries } from './analysis-list.js';
+import {
+  ANALYSIS_TYPES, DEFAULT_PROJECT_TAB, PROJECT_TABS, getProjectTabCounts,
+} from './analysis-types.js';
 import { buildScanDirectoryView, renderCodeScan } from './code-scan.js';
 import { renderScanLanguageRows } from './views/scan-languages.js';
 import { setupAsk } from './ask.js';
@@ -43,8 +46,8 @@ document.querySelectorAll('[data-icon]').forEach((element) => {
 });
 
 const IS_DEMO = document.documentElement.hasAttribute('data-demo');
-// Request the snapshot paired with this exported copy of the app.
-const DEMO_SNAPSHOT_URL = `./project.json${new URL(import.meta.url).search}`;
+const DEMO_PROJECTS = JSON.parse(selectElement('#demo-projects')?.textContent || '[]');
+const DEMO_SNAPSHOT_URL = getDemoSnapshotUrl();
 let demoCitations;
 let demoSourceFiles;
 let data;
@@ -64,7 +67,7 @@ let jobPromptFiles = [];
 let jobInputKind = 'prompt';
 const jobDismissals = createJobDismissals();
 let loadSequence = 0;
-let directoryPickerRequest;
+let isAddingProject = false;
 let settingsRequest = 0;
 let deletingNode = false;
 let deletingProject = false;
@@ -73,22 +76,13 @@ let analysisActionPending = false;
 const analysisDrafts = new Map();
 const newAnalysisDialog = selectElement('#new-analysis-dialog');
 const newAnalysisForm = selectElement('#new-analysis-form');
+const projectTabBar = selectElement('.tabs');
+const tabOverflow = selectElement('#tab-overflow');
+const moreTrigger = tabOverflow.querySelector('summary');
+const projectTabItems = PROJECT_TABS.map(prepareProjectTab);
 const scanLanguagesDialog = selectElement('#scan-languages-dialog');
 const presentationSlides = new Map();
 const modificationDrafts = new Map();
-const DEFAULT_PROJECT_TAB = 'code-scan';
-const PROJECT_TABS = [
-  DEFAULT_PROJECT_TAB,
-  'directories',
-  'architecture',
-  'areas',
-  'flows',
-  'nouns',
-  'sequences',
-  'endpoints',
-  'presentations',
-  'all',
-];
 const JOB_TYPE_LABELS = {
   initial: 'Directories + architecture',
   directories: 'Directories',
@@ -127,28 +121,19 @@ function currentAskContext() {
     ) || data.tree;
     selected = tab === 'code-scan' ? { path: folder.path } : folder;
   }
-  const LABELS = {
-    directories: 'Directories',
-    'code-scan': 'Code Scan',
-    architecture: 'Architecture',
-    flows: 'Code flows',
-    nouns: 'Nouns',
-    areas: 'Areas',
-    sequences: 'Sequences',
-    endpoints: 'Endpoints',
-    presentations: 'Presentation',
-    all: 'All analyses',
-  };
+  const viewLabel = ANALYSIS_TYPES[tab]?.label || {
+    'code-scan': 'Code Scan', 'new-analysis': 'New Analysis', all: 'All analyses',
+  }[tab];
   const detailDialog = dialogStack.latestDialog();
   const detail = detailDialog?.querySelector('h2')?.textContent;
   const area = tab === 'areas' ? selected?.areas.find(
     // Keep Ask focused on the same responsibility as the visible drill-down level.
     (entry) => entry.id === selection.split('/')[1],
   ) : null;
-  const title = selected?.title || selected?.path || LABELS[tab];
+  const title = selected?.title || selected?.path || viewLabel;
 
-  const contextLabel = `${data.name} · ${LABELS[tab]}`;
-  const selectionLabel = title !== LABELS[tab] ? ` · ${title}` : '';
+  const contextLabel = `${data.name} · ${viewLabel}`;
+  const selectionLabel = title !== viewLabel ? ` · ${title}` : '';
   const detailLabel = detail || area ? ` · ${detail || area.name}` : '';
 
   return {
@@ -209,7 +194,7 @@ async function navigate(url, replace = false) {
   if (replace) history.replaceState(null, '', url);
   else if (url !== currentRouteLocation()) history.pushState(null, '', url);
   await loadCurrentProject();
-  if (currentRoute().tab === 'areas')
+  if (currentRoute().tab === 'areas' && document.activeElement !== moreTrigger)
     selectElement('.area-breadcrumb [aria-current="page"]')?.focus({ preventScroll: true });
 }
 
@@ -563,7 +548,7 @@ function getSelectedEndpointsAnalysis() {
   return data?.endpointAnalyses?.at(-1);
 }
 
-// Show endpoint discovery or the saved inventory with its freshness and rerun controls.
+// Show the saved endpoint inventory with its freshness and rerun controls.
 function renderEndpoints() {
   selectElement('#view').innerHTML = renderEndpointsView(data, getSelectedEndpointsAnalysis(), {
     actionsBusy: isAnalysisBusy(),
@@ -847,14 +832,113 @@ function renderAllAnalyses() {
   selectElement('#view').innerHTML = renderAllAnalysesView(data, projectUrl);
 }
 
+// Keep the row measurable and give each saved destination a matching link in More.
+function prepareProjectTab(name) {
+  const link = selectElement(`#tab-${name}`);
+  if (name === DEFAULT_PROJECT_TAB || name === 'new-analysis') return { name, link };
+
+  const menuLink = link.cloneNode(true);
+  menuLink.removeAttribute('id');
+  menuLink.querySelector('.count')?.removeAttribute('id');
+  menuLink.hidden = true;
+  selectElement('#tab-overflow-menu').append(menuLink);
+  return { name, link, menuLink };
+}
+
+// Reserve space for More only when the full row exceeds the available width.
+function measureTabOverflow() {
+  const available = projectTabBar.getBoundingClientRect().width;
+  const gap = parseFloat(getComputedStyle(projectTabBar).columnGap);
+  const saved = [];
+  let used = -gap;
+  for (const item of projectTabItems) {
+    if (item.link.hidden) continue;
+    const endMargin = parseFloat(getComputedStyle(item.link).marginInlineEnd);
+    const width = item.link.getBoundingClientRect().width + endMargin + gap;
+    used += width;
+    if (item.menuLink) saved.push({ item, width });
+  }
+
+  const overflow = new Set();
+  if (used <= available) return overflow;
+  tabOverflow.hidden = false;
+  used += moreTrigger.getBoundingClientRect().width + gap;
+  for (const { item, width } of saved.reverse()) {
+    if (used <= available) break;
+    overflow.add(item);
+    used -= width;
+  }
+  return overflow;
+}
+
+// Expose each destination once and keep focus on a usable control when the split changes.
+function fitProjectTabs() {
+  if (projectTabBar.hidden) return;
+  const focused = document.activeElement;
+  const overflow = measureTabOverflow();
+  let nextFocus;
+  let currentLabel;
+  for (const item of projectTabItems) {
+    const { name, link, menuLink } = item;
+    if (!menuLink) continue;
+    const inMenu = overflow.has(item);
+    link.classList.toggle('overflowed', inMenu);
+    menuLink.hidden = !inMenu;
+    if (inMenu && link.classList.contains('active'))
+      currentLabel = ANALYSIS_TYPES[name]?.label || 'All analyses';
+    if (inMenu && focused === link) nextFocus = moreTrigger;
+    if (!inMenu && focused === menuLink) nextFocus = link.hidden ? moreTrigger : link;
+  }
+
+  moreTrigger.classList.toggle('active', Boolean(currentLabel));
+  moreTrigger.setAttribute('aria-label',
+    currentLabel ? `More, current view: ${currentLabel}` : 'More');
+  tabOverflow.classList.toggle('compact', overflow.size <= 2);
+  if (!overflow.size) {
+    tabOverflow.open = false;
+    if (focused === moreTrigger || nextFocus === moreTrigger)
+      nextFocus = projectTabBar.querySelector('a.active:not([hidden])');
+  }
+  tabOverflow.hidden = !overflow.size;
+  nextFocus?.focus({ preventScroll: true });
+}
+
+// Keep project links, saved counts, and the active route in sync as results appear or disappear.
+function updateProjectTabs(counts) {
+  let { tab } = currentRoute();
+  const missingTab = !Object.hasOwn(counts, tab);
+  if (missingTab) {
+    tab = DEFAULT_PROJECT_TAB;
+    history.replaceState(null, '', projectUrl(tab));
+  }
+
+  for (const { name, link, menuLink } of projectTabItems) {
+    link.hidden = !Object.hasOwn(counts, name);
+    for (const destination of menuLink ? [link, menuLink] : [link]) {
+      destination.href = projectUrl(name);
+      destination.classList.toggle('active', tab === name);
+      if (tab === name) destination.setAttribute('aria-current', 'page');
+      else destination.removeAttribute('aria-current');
+      const counter = destination.querySelector('.count');
+      if (counter) counter.textContent = counts[name] || 0;
+    }
+  }
+
+  projectTabBar.hidden = false;
+  fitProjectTabs();
+  if (missingTab) selectElement(`#tab-${tab}`).focus({ preventScroll: true });
+  return tab;
+}
+
 // Render the current project view and close dialogs tied to an obsolete selection.
 function render() {
-  if (!data) return;
+  if (!data || currentRoute().id !== data.id) return;
   disposeSequenceZoom?.();
   disposeSequenceZoom = undefined;
   diagramObserver?.disconnect();
   diagramObserver = undefined;
-  const { tab } = currentRoute();
+  const counts = getProjectTabCounts(data);
+  const tab = updateProjectTabs(counts);
   const changesDialog = selectElement('#analysis-changes-dialog');
   if (changesDialog.open && changesDialog.dataset.route !== currentRouteLocation())
     changesDialog.close();
@@ -892,13 +976,9 @@ function render() {
     nodeDialog.close();
   }
 
-  for (const name of PROJECT_TABS) {
-    selectElement(`#tab-${name}`).classList.toggle('active', tab === name);
-    if (tab === name) selectElement(`#tab-${name}`).setAttribute('aria-current', 'page');
-    else selectElement(`#tab-${name}`).removeAttribute('aria-current');
-  }
-
-  if (tab === 'flows') renderFlows();
+  if (tab === 'new-analysis')
+    selectElement('#view').innerHTML = renderNewAnalysisView(counts, isAnalysisBusy());
+  else if (tab === 'flows') renderFlows();
   else if (tab === 'architecture') renderArchitecture();
   else if (tab === 'areas') renderAreas();
   else if (tab === 'nouns') renderNouns();
@@ -1160,28 +1240,9 @@ function updateHeader() {
   const busy = ['queued', 'running'].includes(data.job?.status);
   document.title = `${data.name} · CodeScope`;
   selectElement('#project-info-title').textContent = data.name;
+  selectElement('#project-actions-name').textContent = data.name;
   selectElement('#project-path').textContent = data.root || '';
   selectElement('#project-path').title = data.root || '';
-  selectElement('#stack').innerHTML =
-    data.stack
-      .map(
-        // Render a technology label in the project Info dialog.
-        (label) => /* HTML */ `
-          <span class="stack-label">${escape(label)}</span>
-        `,
-      )
-      .join('') ||
-    /* HTML */ `
-      <span class="stack-empty">No stack tags yet.</span>
-    `;
-  selectElement('#flow-count').textContent = data.flows.length;
-  selectElement('#architecture-count').textContent = getArchitectureViews().length;
-  selectElement('#areas-count').textContent = (data.areaAnalyses || []).length;
-  selectElement('#nouns-count').textContent = (data.nounAnalyses || []).length;
-  selectElement('#sequences-count').textContent = (data.sequences || []).length;
-  selectElement('#presentations-count').textContent = (data.presentations || []).length;
-  selectElement('#all-count').textContent = getAnalysisEntries(data).length;
-  selectElement('#project-actions').hidden = false;
   selectElement('#project-info').disabled = deletingProject;
   selectElement('#delete-project').disabled = deletingProject;
   selectElement('#rename-project').disabled = deletingProject || renamingProject;
@@ -1189,8 +1250,6 @@ function updateHeader() {
   selectElement('#delete-node').title = busy
     ? 'Wait for the current analysis to finish before editing this diagram.'
     : 'Delete this node and its connections from the saved diagram';
-
-  for (const tab of PROJECT_TABS) selectElement(`#tab-${tab}`).href = projectUrl(tab);
 
   selectElement('.brand').href = projectUrl(DEFAULT_PROJECT_TAB);
   const messages = [];
@@ -1234,14 +1293,31 @@ function renderProjectPicker() {
     : /* HTML */ `
         <option value="">No projects yet</option>
       `;
-  selectElement('#project-picker').disabled = IS_DEMO || !projects.length;
+  selectElement('#project-picker').disabled = projects.length < (IS_DEMO ? 2 : 1);
+  selectElement('#project-actions').hidden = !projects.length;
   const { id } = currentRoute();
-  if (id) selectElement('#project-picker').value = id;
+  if (projects.length && id) selectElement('#project-picker').value = id;
+}
+
+// Open a newly finished analysis and keep the chooser reachable through browser Back.
+function selectCompletedAnalysis(previous, project) {
+  const job = project.job;
+  if (job?.status !== 'completed' || job.kind === 'initial' || job.analysisId) return;
+  if (previous?.id !== project.id || previous.job?.id !== job.id ||
+    !['queued', 'running'].includes(previous.job?.status)) return;
+
+  const [target] = getJobAnalysisTargets(project);
+  if (!target) return;
+  const { tab } = currentRoute();
+  const url = projectUrl(target.tab, target.selection);
+  if (tab === 'new-analysis' && !newAnalysisDialog.open) history.pushState(null, '', url);
+  else if (tab === target.tab) history.replaceState(null, '', url);
 }
 
 // Render the static snapshot or load the current local project and poll active jobs.
 async function loadCurrentProject({ quiet = false } = {}) {
   if (deletingProject) return;
+  if (!quiet) tabOverflow.open = false;
   if (scanLanguagesDialog.open && scanLanguagesDialog.dataset.route !== currentRouteLocation())
     scanLanguagesDialog.close();
   if (newAnalysisDialog.open && newAnalysisDialog.dataset.route !== currentRouteLocation())
@@ -1253,6 +1329,7 @@ async function loadCurrentProject({ quiet = false } = {}) {
   if (!id) return;
 
   if (!quiet) {
+    if (id !== data?.id) projectTabBar.hidden = true;
     selectElement('#project-picker').value = id;
     renderJob();
   }
@@ -1292,31 +1369,7 @@ async function loadCurrentProject({ quiet = false } = {}) {
     }
 
     updateHeader();
-    if (
-      previous?.id === next.id &&
-      ['queued', 'running'].includes(previous.job?.status) &&
-      next.job?.status === 'completed' &&
-      next.job.kind === 'flow' &&
-      !next.job.analysisId &&
-      currentRoute().tab === 'flows' &&
-      next.flows.length
-    )
-      history.replaceState(null, '', projectUrl('flows', next.flows.at(-1).id));
-    if (
-      previous?.id === next.id &&
-      previous.job?.id === next.job?.id &&
-      ['queued', 'running'].includes(previous.job?.status) &&
-      next.job?.status === 'completed' &&
-      ['architecture', 'areas', 'nouns', 'sequence', 'presentation'].includes(next.job.kind) &&
-      next.job.resultId &&
-      !next.job.analysisId &&
-      currentRoute().tab === (JOB_TABS[next.job.kind] || next.job.kind)
-    )
-      history.replaceState(
-        null,
-        '',
-        projectUrl(JOB_TABS[next.job.kind] || next.job.kind, next.job.resultId),
-      );
+    selectCompletedAnalysis(previous, next);
     if (!quiet || changed) render();
     if (['queued', 'running'].includes(data.job?.status))
       pollTimer = setTimeout(
@@ -1372,18 +1425,8 @@ function confirmProjectDeletion() {
 // Resolve the selected result's name for an explicit deletion confirmation.
 function analysisTitle(kind, id) {
   if (kind === 'directories') return 'Directories';
-  const collections = {
-    architecture: data.architectures,
-    flows: data.flows,
-    areas: data.areaAnalyses,
-    nouns: data.nounAnalyses,
-    sequences: data.sequences,
-    endpoints: data.endpointAnalyses,
-    presentations: data.presentations,
-  };
-
   return (
-    collections[kind]?.find(
+    data[ANALYSIS_TYPES[kind].collection]?.find(
       // Use the captured ID so changing selection cannot delete a different result.
       (analysis) => analysis.id === id,
     )?.title || 'this analysis'
@@ -1424,7 +1467,7 @@ function analysisActionUrl(projectId, kind, id, action) {
 function openNewAnalysisDialog(kind) {
   const { id, tab } = currentRoute();
   if (!data || deletingProject || isAnalysisBusy() || newAnalysisDialog.open ||
-    id !== data.id || tab !== kind) return;
+    id !== data.id || tab !== 'new-analysis' || !ANALYSIS_TYPES[kind]?.field) return;
 
   if (!analysisDrafts.has(id)) analysisDrafts.set(id, new Map());
   const drafts = analysisDrafts.get(id);
@@ -1440,6 +1483,7 @@ function openNewAnalysisDialog(kind) {
     selectElement('#new-analysis-error').textContent = '';
   });
   newAnalysisDialog.dataset.route = currentRouteLocation();
+  newAnalysisDialog.dataset.kind = kind;
   newAnalysisDialog.showModal();
 }
 
@@ -1447,8 +1491,9 @@ function openNewAnalysisDialog(kind) {
 async function submitNewAnalysis(event) {
   event.preventDefault();
   const { id, tab } = currentRoute();
+  const { kind } = newAnalysisDialog.dataset;
   if (!newAnalysisDialog.open || newAnalysisDialog.dataset.route !== currentRouteLocation() ||
-    data?.id !== id || deletingProject || isAnalysisBusy()) return;
+    tab !== 'new-analysis' || data?.id !== id || deletingProject || isAnalysisBusy()) return;
 
   const input = newAnalysisForm.querySelector('textarea');
   const prompt = input.value.trim();
@@ -1469,8 +1514,8 @@ async function submitNewAnalysis(event) {
   button.textContent = 'Starting…';
 
   try {
-    const job = await postJson(projectApiUrl(tab), { [input.name]: prompt });
-    analysisDrafts.get(id)?.delete(tab);
+    const job = await postJson(projectApiUrl(kind, id), { [input.name]: prompt });
+    analysisDrafts.get(id)?.delete(kind);
     if (data?.id !== id || currentRoute().id !== id) return;
     data.job = job;
     newAnalysisDialog.close();
@@ -1524,6 +1569,7 @@ async function runAnalysisAction(action, kind, id) {
   if (
     !data ||
     data.id !== currentRoute().id ||
+    (action === 'run' && currentRoute().tab !== 'new-analysis') ||
     analysisActionPending ||
     deletingProject ||
     ['queued', 'running'].includes(data.job?.status)
@@ -1559,9 +1605,13 @@ async function runAnalysisAction(action, kind, id) {
     analysisActionPending = false;
     if (data?.id === currentRoute().id) {
       render();
-      if (data.id === projectId)
-        selectElement('.analysis-actions > summary, [data-analysis-action="run"]')
-          ?.focus({ preventScroll: true });
+      if (data.id === projectId && (currentRouteLocation() === pathname ||
+        currentRoute().tab === kind)) {
+        const trigger = action === 'run'
+          ? `[data-analysis-action="run"][data-analysis-kind="${kind}"]:enabled`
+          : '.analysis-actions > summary';
+        selectElement(trigger)?.focus({ preventScroll: true });
+      }
     }
   }
 }
@@ -1612,11 +1662,7 @@ async function runAction(action) {
                 ? { scope: job.feature || '' }
                 : {},
       );
-    } else {
-      const result = await postJson(projectApiUrl(action, projectId));
-      if (['directories', 'endpoints'].includes(action) && data?.id === projectId)
-        data.job = result;
-    }
+    } else await postJson(projectApiUrl(action, projectId));
 
     await loadCurrentProject();
   } catch (error) {
@@ -1659,7 +1705,7 @@ async function deleteCurrentProject(id) {
     deletingProject = false;
     selectElement('#delete-project-label').textContent = 'Delete';
     selectElement('#delete-project').disabled = !data;
-    selectElement('#project-picker').disabled = IS_DEMO || !projects.length;
+    selectElement('#project-picker').disabled = !projects.length;
     if (projects.length) await loadCurrentProject();
     else renderEmptyWorkspace();
   }
@@ -1680,31 +1726,16 @@ function renderEmptyWorkspace() {
   diagramObserver = undefined;
   document.title = 'CodeScope · Understand your projects';
   selectElement('#project-actions').open = false;
-  selectElement('#project-actions').hidden = true;
   selectElement('#project-info-dialog').close();
   selectElement('#last-analysis-dialog').close();
   selectElement('#project-info-title').textContent = '';
+  selectElement('#project-actions-name').textContent = '';
   selectElement('#project-path').textContent = '';
   selectElement('#project-path').title = '';
-  selectElement('#stack').innerHTML = '';
   selectElement('#notice').innerHTML = '';
   selectElement('#job-panel').innerHTML = '';
   selectElement('.brand').href = '/';
-  for (const tab of PROJECT_TABS) {
-    selectElement(`#tab-${tab}`).href = `/${tab}`;
-    selectElement(`#tab-${tab}`).classList.remove('active');
-    selectElement(`#tab-${tab}`).removeAttribute('aria-current');
-  }
-  for (const counter of [
-    'flow-count',
-    'architecture-count',
-    'nouns-count',
-    'areas-count',
-    'sequences-count',
-    'presentations-count',
-    'all-count',
-  ])
-    selectElement(`#${counter}`).textContent = '0';
+  projectTabBar.hidden = true;
   for (const button of ['project-info', 'last-analysis', 'rename-project', 'delete-project'])
     selectElement(`#${button}`).disabled = true;
   selectElement('#view').innerHTML = renderEmptyProjectWorkspace();
@@ -1754,7 +1785,7 @@ async function copyDataDirectory() {
     selectElement('#settings-status').textContent = message;
 }
 
-// Show the current project's directory and stack without crowding its page header.
+// Show the current project's directory in the Info dialog.
 function showProjectInfo() {
   if (!data || deletingProject) return;
   selectElement('#project-actions').open = false;
@@ -1834,6 +1865,7 @@ async function saveProjectName(event) {
 
 // Open the form for a new local project.
 function showAddProject() {
+  updateAddProjectButton();
   selectElement('#project-form-error').textContent = '';
   selectElement('#project-dialog').showModal();
 }
@@ -1892,39 +1924,22 @@ async function loadAssistantPicker(dialog) {
   };
 }
 
-// Open the native folder picker while preserving cancellation and manual entry.
-async function browseProjectDirectory() {
-  if (directoryPickerRequest || blockDemoAction()) return;
-  const controller = new AbortController();
-  directoryPickerRequest = controller;
-  const button = selectElement('#browse-directory');
-  button.disabled = true;
-  button.textContent = 'Choosing…';
-  selectElement('#submit-project').disabled = true;
-  selectElement('#project-form-error').textContent = '';
+// Enable registration when a name is present and the form is ready.
+function updateAddProjectButton() {
+  const name = selectElement('#new-project-name').value.trim();
+  selectElement('#submit-project').disabled = !name || isAddingProject;
+}
 
-  try {
-    const selection = await fetchJson('/api/choose-directory', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-      signal: controller.signal,
-    });
-    if (!selection.cancelled && selectElement('#project-dialog').open) {
-      selectElement('#project-directory').value = selection.path;
-      selectElement('#project-directory').focus();
-    }
-  } catch (error) {
-    if (!controller.signal.aborted)
-      selectElement('#project-form-error').textContent = error.message;
-  } finally {
-    if (directoryPickerRequest === controller) {
-      directoryPickerRequest = undefined;
-      button.disabled = false;
-      button.textContent = 'Browse…';
-      selectElement('#submit-project').disabled = false;
-    }
-  }
+// Follow the folder name until the user enters a custom project name.
+function syncProjectNameFromDirectory() {
+  const name = selectElement('#new-project-name');
+  if (name.value && name.value !== name.dataset.folderName) return;
+
+  const path = selectElement('#project-directory').value.trim();
+  const folderName = path.split(/[/\\]+/).filter(Boolean).at(-1) || '';
+  name.value = folderName === '.' || folderName === '..' ? '' : folderName;
+  name.dataset.folderName = name.value;
+  updateAddProjectButton();
 }
 
 // Load projects and restore a saved project or legacy route on startup.
@@ -1983,13 +1998,22 @@ async function initializeApp() {
   }
 }
 
+// Resolve a shared demo link against the published catalog before fetching its snapshot.
+function getDemoSnapshotUrl() {
+  const id = new URLSearchParams(location.search).get('project');
+  // The first project also serves earlier links that only specify a tab.
+  const index = DEMO_PROJECTS.findIndex((project) => project.id === id);
+  const file = index > 0 ? `project-${id}.json` : 'project.json';
+  return `./${file}${new URL(import.meta.url).search}`;
+}
+
 // Load the exported display data once, including on a direct link to a saved result.
 async function initializeDemo() {
   const snapshot = await fetchJson(DEMO_SNAPSHOT_URL);
   data = snapshot.project;
   demoCitations = snapshot.citations || {};
   demoSourceFiles = new Map(Object.entries(snapshot.sourceFiles || {}));
-  projects = [data];
+  projects = DEMO_PROJECTS.length ? DEMO_PROJECTS : [data];
   renderProjectPicker();
   selectElement('.demo-label').hidden = false;
   if (!location.hash.startsWith('#/'))
@@ -2070,8 +2094,25 @@ function isProjectViewUrl(pathname) {
   return Boolean(match && PROJECT_TABS.includes(match[1]));
 }
 
+// Bring the saved analysis into view even when completion already opened its route.
+async function openCompletedAnalysis(url) {
+  if (url !== currentRouteLocation()) await navigate(url);
+  if (url !== currentRouteLocation()) return;
+
+  const heading = selectElement('#view .content-heading h2');
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: 'start' });
+}
+
 // Handle internal navigation, project actions, source links, and tree expansion.
 document.addEventListener('click', (event) => {
+  // Dismiss navigation and action disclosures before dispatching an outside click.
+  document.querySelectorAll('.actions-dropdown[open]').forEach((menu) => {
+    if (!menu.contains(event.target)) menu.open = false;
+  });
+
   const slideButton = event.target.closest('[data-presentation-slide]');
   if (slideButton) {
     changePresentationSlide(Number(slideButton.dataset.presentationSlide));
@@ -2101,11 +2142,6 @@ document.addEventListener('click', (event) => {
 
     return;
   }
-  // Close an open dropdown when interacting elsewhere on the page.
-  document.querySelectorAll('.actions-dropdown[open]').forEach((menu) => {
-    if (!menu.contains(event.target)) menu.open = false;
-  });
-
   const newAnalysis = event.target.closest('[data-new-analysis]');
   if (newAnalysis) {
     openNewAnalysisDialog(newAnalysis.dataset.newAnalysis);
@@ -2148,7 +2184,10 @@ document.addEventListener('click', (event) => {
       : isProjectViewUrl(url.pathname);
     if (url.origin === location.origin && internal) {
       event.preventDefault();
-      navigate(IS_DEMO ? url.hash : url.pathname);
+      if (tabOverflow.contains(link)) moreTrigger.focus({ preventScroll: true });
+      const destination = IS_DEMO ? url.hash : url.pathname;
+      if (link.matches('#job-panel .job-status')) openCompletedAnalysis(destination);
+      else navigate(destination);
 
       return;
     }
@@ -2465,10 +2504,15 @@ selectElement('#rename-project-dialog').addEventListener('click', (event) => {
     event.currentTarget.close();
 });
 
-selectElement('#add-project').addEventListener('click', showAddProject);
-selectElement('#browse-directory').addEventListener('click', browseProjectDirectory);
-// Abort an outstanding folder selection when registration closes.
-selectElement('#project-dialog').addEventListener('close', () => directoryPickerRequest?.abort());
+// Return focus to the menu trigger when the registration dialog closes.
+selectElement('#add-project').addEventListener('click', () => {
+  selectElement('#project-actions').open = false;
+  selectElement('#project-actions > summary').focus();
+  showAddProject();
+});
+
+selectElement('#project-directory').addEventListener('input', syncProjectNameFromDirectory);
+selectElement('#new-project-name').addEventListener('input', updateAddProjectButton);
 // Close project registration from its close button.
 selectElement('#close-project').addEventListener('click', () =>
   selectElement('#project-dialog').close(),
@@ -2477,22 +2521,34 @@ selectElement('#close-project').addEventListener('click', () =>
 selectElement('#project-dialog').addEventListener('click', (event) => {
   if (event.target === selectElement('#project-dialog')) selectElement('#project-dialog').close();
 });
-// Open each selected project on its local source inventory.
-selectElement('#project-picker').addEventListener('change', (event) =>
-  navigate(projectUrl(DEFAULT_PROJECT_TAB, '', event.target.value)),
-);
+// Open the selected source inventory, retaining its project in shareable demo links.
+selectElement('#project-picker').addEventListener('change', (event) => {
+  const id = event.target.value;
+  const route = projectUrl(DEFAULT_PROJECT_TAB, '', id);
+  if (!IS_DEMO) return navigate(route);
+
+  const url = new URL(location.href);
+  if (id === projects[0].id) url.searchParams.delete('project');
+  else url.searchParams.set('project', id);
+  url.hash = route;
+  // Back/forward cache restores this document and its form controls together.
+  event.target.value = data.id;
+  location.assign(url);
+});
 // Register the project and open Code Scan without requiring an assistant.
 selectElement('#project-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (directoryPickerRequest || blockDemoAction()) return;
-  const button = selectElement('#submit-project');
-  button.disabled = true;
+  const name = selectElement('#new-project-name').value.trim();
+  if (!name || isAddingProject || blockDemoAction()) return;
+
+  isAddingProject = true;
+  updateAddProjectButton();
   selectElement('#project-form-error').textContent = '';
 
   try {
     const project = await postJson('/api/projects', {
       path: selectElement('#project-directory').value.trim(),
-      name: selectElement('#new-project-name').value.trim(),
+      name,
     });
     selectElement('#project-dialog').close();
     selectElement('#project-form').reset();
@@ -2500,7 +2556,8 @@ selectElement('#project-form').addEventListener('submit', async (event) => {
   } catch (error) {
     selectElement('#project-form-error').textContent = error.message;
   } finally {
-    button.disabled = false;
+    isAddingProject = false;
+    updateAddProjectButton();
   }
 });
 
@@ -2521,8 +2578,10 @@ newAnalysisDialog.addEventListener('click', (event) => {
 
 // Return focus to the current trigger even if the project view refreshed behind the dialog.
 newAnalysisDialog.addEventListener('close', () => {
-  if (!newAnalysisDialog.open && newAnalysisDialog.dataset.route === currentRouteLocation())
-    selectElement('[data-new-analysis]:enabled')?.focus({ preventScroll: true });
+  if (!newAnalysisDialog.open && newAnalysisDialog.dataset.route === currentRouteLocation()) {
+    const { kind } = newAnalysisDialog.dataset;
+    selectElement(`[data-new-analysis="${kind}"]:enabled`)?.focus({ preventScroll: true });
+  }
 });
 
 // Restore focus when polling replaced the Languages button while its dialog was open.
@@ -2534,10 +2593,20 @@ scanLanguagesDialog.addEventListener('close', () => {
 // Restore the current project view after browser history navigation.
 window.addEventListener('popstate', () => loadCurrentProject());
 
+// Refit when the workspace, a label, or a count changes width.
+const tabSizes = new ResizeObserver(fitProjectTabs);
+tabSizes.observe(projectTabBar);
+for (const { link } of projectTabItems) tabSizes.observe(link, { box: 'border-box' });
+
+// Close More when keyboard navigation moves on to the workspace.
+tabOverflow.addEventListener('focusout', (event) => {
+  if (!tabOverflow.contains(event.relatedTarget)) tabOverflow.open = false;
+});
+
 // Navigate slides only when a presentation is visible and no text field or dialog owns input.
 document.addEventListener('keydown', (event) => {
   if (currentRoute().tab !== 'presentations' || !selectElement('.presentation-stage') ||
-    event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+    tabOverflow.open || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
     event.target.closest('input, textarea, select, [contenteditable="true"], dialog') ||
     document.querySelector('dialog[open]') || !selectElement('#ask-panel').hidden) return;
   const deck = getSelectedPresentation();

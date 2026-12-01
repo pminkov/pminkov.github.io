@@ -138,6 +138,20 @@ function renderJobActions(job, { busy, resultLinks, actionsOpen }) {
   `;
 }
 
+// Link completion to the final available result, including architecture after an initial scan.
+function renderJobStatus(job, completed, resultLink) {
+  if (job.status === 'running') {
+    return job.assistant
+      ? /* HTML */ `<span class="job-assistant">Using ${escape(job.assistant)}</span>` : '';
+  }
+
+  const status = completed ? `${renderIcon('check')} Analysis complete` : escape(job.status);
+  if (completed && resultLink)
+    return /* HTML */ `<a class="job-status" href="${escape(resultLink.href)}">${status}</a>`;
+
+  return /* HTML */ `<span class="job-status">${status}</span>`;
+}
+
 // Render progress without changing timers, dismissal state, or message history.
 export function renderJobProgress(job, {
   busy, completed, messages, newMessage, jobTypeLabels, resultLinks = [], actionsOpen = false,
@@ -152,17 +166,7 @@ export function renderJobProgress(job, {
       <div class="job-content">
         <div class="job-heading">
           <span class="job-type">${escape(label)}</span>
-          ${
-            job.status === 'running'
-              ? job.assistant
-                ? `<span class="job-assistant">Using ${escape(job.assistant)}</span>`
-                : ''
-              : /* HTML */ `
-                  <span class="job-status">
-                    ${completed ? `${renderIcon('check')} Analysis complete` : escape(job.status)}
-                  </span>
-                `
-          }
+          ${renderJobStatus(job, completed, resultLinks.at(-1))}
           <span class="job-elapsed">
             ${renderIcon('clock')}
             <span>Elapsed</span>

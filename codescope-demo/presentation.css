@@ -66,7 +66,7 @@
 .presentation-controls { display: flex; align-items: center; justify-content: center; gap: 18px; }
 .presentation-controls { padding: 12px; color: var(--muted); border-top: 1px solid var(--border); }
 .presentation-controls .button { color: var(--text); background: var(--panel); border: 1px solid var(--border); }
-.presentation-controls .button:disabled { opacity: .4; }
+.presentation-controls .button:disabled { cursor: default; opacity: .4; }
 .presentation-controls > span { font-size: .85rem; }
 .presentation-exit { display: none; }
 .presentation-notes { border: 1px solid var(--border); border-radius: 8px; margin-top: 20px; }

@@ -1,7 +1,6 @@
 import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
-import { renderSavedAnalysisListHeader } from '../ui/new-analysis.js';
 import {
   renderAnalysisControls,
   renderAnalysisFreshness,
@@ -96,7 +95,7 @@ function renderNounRelationships(analysis) {
 export function renderNounsView(project, selected, { projectUrl, actionsBusy }) {
   const analyses = project.nounAnalyses || [];
   const busy = ['queued', 'running'].includes(project.job?.status);
-  const navigation = renderNounsNavigation(analyses, selected, { actionsBusy, projectUrl });
+  const navigation = renderNounsNavigation(analyses, selected, projectUrl);
   const content = renderNounsContent(project, selected, { busy, actionsBusy });
   return /* HTML */ `
     <div class="workspace nouns-workspace">
@@ -132,15 +131,15 @@ export function renderNounDetails(noun) {
   `;
 }
 
-// Show saved noun analyses and the action for analyzing another scope.
-function renderNounsNavigation(analyses, selected, { actionsBusy, projectUrl }) {
+// List the saved noun analyses with their requested scopes.
+function renderNounsNavigation(analyses, selected, projectUrl) {
   return /* HTML */ `
     <aside class="sidebar nouns-sidebar" aria-label="Nouns analysis navigation">
       <div class="sidebar-heading">
         <h2>Nouns analyses</h2>
       </div>
       <p class="sidebar-description">Main concepts, their responsibilities, and relationships.</p>
-      ${renderSavedAnalysisListHeader('nouns', analyses.length, actionsBusy)}
+      <h3 class="tiny-label saved-analysis-count">${analyses.length} SAVED</h3>
       <div class="flow-options">
         ${analyses
           .map(

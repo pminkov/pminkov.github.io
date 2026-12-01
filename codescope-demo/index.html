@@ -16,6 +16,7 @@
       gtag('js', new Date());
       gtag('config', 'G-BK6NH2Z2HE');
     </script>
+    <script id="demo-projects" type="application/json">[{"id":"codescope","name":"codescope"},{"id":"typesense","name":"typesense"}]</script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Understand local projects with directory explanations, source-linked code flows, and system architecture.">
@@ -38,7 +39,7 @@
     <link rel="stylesheet" href="./theme.css">
     <link rel="stylesheet" href="./styles.css">
     <link rel="stylesheet" href="./presentation.css">
-    <script src="./app.js?v=1af763f7913b248e" type="module"></script>
+    <script src="./app.js?v=19010df65eea1921" type="module"></script>
   </head>
   <body>
     <header class="topbar">
@@ -120,6 +121,19 @@
             <div class="actions-menu" role="group" aria-label="Project actions">
               <button
                 type="button"
+                id="add-project"
+                aria-haspopup="dialog"
+                aria-controls="project-dialog"
+              >
+                <span data-icon="plus"></span>
+                <span><strong>Add new project</strong></span>
+              </button>
+              <div class="actions-divider" role="separator"></div>
+              <h3 class="project-actions-heading">
+                Actions for <span id="project-actions-name"></span>
+              </h3>
+              <button
+                type="button"
                 id="project-info"
                 aria-label="Project info"
                 aria-haspopup="dialog"
@@ -144,7 +158,6 @@
                 <span data-icon="rename"></span>
                 <span><strong>Rename</strong><small>Change the project name</small></span>
               </button>
-              <div class="actions-divider"></div>
               <button
                 type="button"
                 id="delete-project"
@@ -162,24 +175,18 @@
           </details>
         </div>
         <span class="demo-label" hidden>Read-only demo</span>
-        <button id="add-project" class="button" type="button">
-          <span class="project-add-mark" aria-hidden="true">+</span> Add project
-        </button>
       </div>
-      <nav class="tabs" aria-label="Project views">
+      <nav class="tabs" aria-label="Project views" hidden>
+        <a href="#/new-analysis" id="tab-new-analysis" class="button">
+          <span class="project-add-mark" aria-hidden="true">+</span> New Analysis
+        </a>
         <a href="#/code-scan" id="tab-code-scan"><span data-icon="scan"></span>Code Scan</a>
-        <a href="#/directories" id="tab-directories">
-          <span data-icon="folder"></span>Directories
-        </a>
-        <a href="#/architecture" id="tab-architecture">
-          <span data-icon="architecture"></span>Architecture
-          <span class="count" id="architecture-count">0</span>
-        </a>
         <a href="#/areas" id="tab-areas">
           <span data-icon="areas"></span>Areas<span class="count" id="areas-count">0</span>
         </a>
-        <a href="#/flows" id="tab-flows">
-          <span data-icon="flow"></span>Code flows<span class="count" id="flow-count">0</span>
+        <a href="#/presentations" id="tab-presentations">
+          <span data-icon="presentation"></span>Presentation
+          <span class="count" id="presentations-count">0</span>
         </a>
         <a href="#/nouns" id="tab-nouns">
           <span data-icon="nouns"></span>Nouns<span class="count" id="nouns-count">0</span>
@@ -188,16 +195,27 @@
           <span data-icon="sequences"></span>Sequences
           <span class="count" id="sequences-count">0</span>
         </a>
+        <a href="#/architecture" id="tab-architecture">
+          <span data-icon="architecture"></span>Architecture
+          <span class="count" id="architecture-count">0</span>
+        </a>
         <a href="#/endpoints" id="tab-endpoints">
           <span data-icon="endpoints"></span>Endpoints
         </a>
-        <a href="#/presentations" id="tab-presentations">
-          <span data-icon="presentation"></span>Presentation
-          <span class="count" id="presentations-count">0</span>
+        <a href="#/flows" id="tab-flows">
+          <span data-icon="flow"></span>Code flows<span class="count" id="flow-count">0</span>
+        </a>
+        <a href="#/directories" id="tab-directories">
+          <span data-icon="folder"></span>Directories
         </a>
         <a href="#/all" id="tab-all">
-          <span data-icon="all"></span>All<span class="count" id="all-count">0</span>
+          <span data-icon="all"></span>All analyses
+          <span class="count" id="all-count">0</span>
         </a>
+        <details id="tab-overflow" class="actions-dropdown" hidden>
+          <summary aria-controls="tab-overflow-menu">More <span data-icon="down"></span></summary>
+          <div id="tab-overflow-menu"></div>
+        </details>
       </nav>
       <div id="job-panel" aria-live="polite"></div><div id="notice" role="status" aria-live="polite"></div>
       <section id="view"><div class="loading"><span class="loading-dot"></span>Loading demo…</div></section>
@@ -342,7 +360,6 @@
       <div class="node-dialog-body" id="project-info-body">
         <dl class="project-info-fields">
           <div><dt>Directory</dt><dd id="project-path" class="mono"></dd></div>
-          <div><dt>Stack</dt><dd id="stack"></dd></div>
         </dl>
       </div>
     </dialog>
@@ -402,10 +419,7 @@
     <dialog id="project-dialog" aria-labelledby="add-project-title">
       <form id="project-form">
         <div class="source-heading">
-          <div>
-            <span class="eyebrow">LOCAL WORKSPACE</span>
-            <h2 id="add-project-title">Add a project</h2>
-          </div>
+          <h2 id="add-project-title">Add a project</h2>
           <button
             type="button"
             id="close-project"
@@ -414,25 +428,22 @@
           >×</button>
         </div>
         <div class="project-form-body">
-          <p>Choose a local repository or directory to open in Code Scan.</p>
+          <p>Open a local repository or directory in Code Scan.</p>
           <label for="project-directory">Directory path</label>
-          <div class="directory-picker-field">
-            <input
-              id="project-directory"
-              name="path"
-              required
-              placeholder="Choose a folder or paste a path"
-              autocomplete="off"
-              spellcheck="false"
-            >
-            <button id="browse-directory" class="button" type="button">Browse…</button>
-          </div>
-          <label for="new-project-name">Project name <span>(optional)</span></label>
+          <input
+            id="project-directory"
+            name="path"
+            required
+            placeholder="Enter an absolute directory path"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <label for="new-project-name">Project name</label>
           <input
             id="new-project-name"
             name="name"
+            required
             maxlength="100"
-            placeholder="Defaults to the folder name"
             autocomplete="off"
           >
           <p class="form-note">
@@ -440,7 +451,9 @@
             provider only when you start one.
           </p>
           <p id="project-form-error" role="alert"></p>
-          <button id="submit-project" class="button primary" type="submit">Add project</button>
+          <button id="submit-project" class="button primary" type="submit" disabled>
+            Add project
+          </button>
         </div>
       </form>
     </dialog>
