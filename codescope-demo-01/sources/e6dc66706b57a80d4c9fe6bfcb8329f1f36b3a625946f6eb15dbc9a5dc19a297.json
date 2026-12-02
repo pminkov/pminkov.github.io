@@ -1,0 +1,1 @@
+{"content":"import { defineConfig } from \"tsup\";\n\nexport default defineConfig({\n  clean: true,\n  dts: true,\n  entry: [\"src/index.ts\"],\n  format: [\"esm\"],\n  sourcemap: true,\n  minify: true,\n  target: \"esnext\",\n  outDir: \"dist\",\n});\n"}

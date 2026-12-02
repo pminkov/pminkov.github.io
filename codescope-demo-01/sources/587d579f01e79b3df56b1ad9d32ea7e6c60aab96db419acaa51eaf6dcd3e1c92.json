@@ -1,0 +1,1 @@
+{"content":"apiVersion: 1\nproviders:\n  - name: \"default\"\n    org_id: 1\n    folder: \"\"\n    type: \"file\"\n    options:\n      path: /var/lib/grafana/dashboards\n"}

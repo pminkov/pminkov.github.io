@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-demo>
+  <head>
+    <script
+      async
+      src="https://www.googletagmanager.com/gtag/js?id=G-BK6NH2Z2HE"
+    ></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+
+      // Queue commands until the Google tag finishes loading.
+      function gtag() {
+        window.dataLayer.push(arguments);
+      }
+
+      gtag('js', new Date());
+      gtag('config', 'G-BK6NH2Z2HE');
+    </script>
+    <script id="demo-projects" type="application/json">[{"id":"codescope","name":"codescope"},{"id":"typesense","name":"typesense"}]</script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Understand local projects with directory explanations, source-linked code flows, and system architecture.">
+    <meta name="color-scheme" content="dark light">
+    <title>CodeScope · Understand your projects</title>
+    <link rel="icon" type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
+        viewBox='0 0 32 32'%3E
+        %3Crect width='32' height='32' rx='8' fill='%23151b23'/%3E
+        %3Cg transform='translate(4 4)' fill='none' stroke='%23f0f6fc'
+          stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E
+          %3Cpath d='M3 7V5a2 2 0 0 1 2-2h2'/%3E
+          %3Cpath d='M17 3h2a2 2 0 0 1 2 2v2'/%3E
+          %3Cpath d='M21 17v2a2 2 0 0 1-2 2h-2'/%3E
+          %3Cpath d='M7 21H5a2 2 0 0 1-2-2v-2'/%3E
+          %3Ccircle cx='12' cy='12' r='3'/%3E
+          %3Cpath d='m16 16-1.9-1.9'/%3E
+        %3C/g%3E
+      %3C/svg%3E">
+    <link rel="stylesheet" href="./theme.css">
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./presentation.css">
+    <script src="./app.js?v=4033c4d073f35df8" type="module"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-content">
+        <h1 class="brand-heading">
+          <a class="brand" href="#/code-scan" aria-label="CodeScope home">
+            <!--
+              Lucide scan-search icon: https://lucide.dev/icons/scan-search
+              ISC License
+              Copyright (c) 2026 Lucide Icons and Contributors
+
+              Permission to use, copy, modify, and/or distribute this software for any
+              purpose with or without fee is hereby granted, provided that the above
+              copyright notice and this permission notice appear in all copies.
+
+              THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+              WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+              MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+              ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+              WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+              ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+              OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+            -->
+            <svg class="brand-icon" aria-hidden="true" focusable="false"
+              xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+              <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+              <circle cx="12" cy="12" r="3"/>
+              <path d="m16 16-1.9-1.9"/>
+            </svg>
+            CodeScope
+          </a>
+        </h1>
+        <div class="topbar-actions">
+          <button
+            id="theme-toggle"
+            class="icon-button"
+            type="button"
+            aria-label="Switch to light theme"
+            title="Switch theme"
+          ></button>
+          <button
+            id="app-settings"
+            class="icon-button"
+            type="button"
+            aria-label="Settings"
+            title="Settings"
+            aria-haspopup="dialog"
+            aria-controls="settings-dialog"
+            data-icon="settings"
+          ></button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="project-bar" role="group" aria-label="Project controls">
+        <div class="project-selection">
+          <div class="project-picker-field">
+            <span class="project-picker-icon" data-icon="folder" aria-hidden="true"></span>
+            <select id="project-picker" aria-label="Choose project">
+              <option>Loading projects…</option>
+            </select>
+            <svg class="project-picker-chevron" aria-hidden="true" viewBox="0 0 16 16">
+              <path d="m4 6 4 4 4-4"/>
+            </svg>
+          </div>
+          <details id="project-actions" class="project-actions actions-dropdown" hidden>
+            <summary
+              class="project-actions-trigger"
+              aria-label="Project actions"
+              title="Project actions"
+            >
+              <span data-icon="more"></span>
+            </summary>
+            <div class="actions-menu" role="group" aria-label="Project actions">
+              <button
+                type="button"
+                id="add-project"
+                aria-haspopup="dialog"
+                aria-controls="project-dialog"
+              >
+                <span data-icon="plus"></span>
+                <span><strong>Add new project</strong></span>
+              </button>
+              <div class="actions-divider" role="separator"></div>
+              <h3 class="project-actions-heading">
+                Actions for <span id="project-actions-name"></span>
+              </h3>
+              <button
+                type="button"
+                id="project-info"
+                aria-label="Project info"
+                aria-haspopup="dialog"
+                aria-controls="project-info-dialog"
+                disabled
+              >
+                <span data-icon="info"></span>
+                <span><strong>Info</strong><small>Project information</small></span>
+              </button>
+              <button
+                type="button"
+                id="last-analysis"
+                aria-label="Last analysis"
+                aria-haspopup="dialog"
+                aria-controls="last-analysis-dialog"
+                disabled
+              >
+                <span data-icon="clock"></span>
+                <span><strong>Last analysis</strong><small>Run status and diagnostics</small></span>
+              </button>
+              <button type="button" id="rename-project" aria-label="Rename project" disabled>
+                <span data-icon="rename"></span>
+                <span><strong>Rename</strong><small>Change the project name</small></span>
+              </button>
+              <button
+                type="button"
+                id="delete-project"
+                class="action-delete"
+                aria-label="Delete project"
+                disabled
+              >
+                <span data-icon="delete"></span>
+                <span>
+                  <strong id="delete-project-label">Delete</strong>
+                  <small>Remove this project</small>
+                </span>
+              </button>
+            </div>
+          </details>
+        </div>
+        <span class="demo-label" hidden>Read-only demo</span>
+      </div>
+      <nav class="tabs" aria-label="Project views" hidden>
+        <a href="#/new-analysis" id="tab-new-analysis" class="button">
+          <span class="project-add-mark" aria-hidden="true">+</span> New Analysis
+        </a>
+        <a href="#/code-scan" id="tab-code-scan"><span data-icon="scan"></span>Code Scan</a>
+        <a href="#/areas" id="tab-areas">
+          <span data-icon="areas"></span>Areas<span class="count" id="areas-count">0</span>
+        </a>
+        <a href="#/presentations" id="tab-presentations">
+          <span data-icon="presentation"></span>Presentation
+          <span class="count" id="presentations-count">0</span>
+        </a>
+        <a href="#/nouns" id="tab-nouns">
+          <span data-icon="nouns"></span>Nouns<span class="count" id="nouns-count">0</span>
+        </a>
+        <a href="#/sequences" id="tab-sequences">
+          <span data-icon="sequences"></span>Sequences
+          <span class="count" id="sequences-count">0</span>
+        </a>
+        <a href="#/architecture" id="tab-architecture">
+          <span data-icon="architecture"></span>Architecture
+          <span class="count" id="architecture-count">0</span>
+        </a>
+        <a href="#/endpoints" id="tab-endpoints">
+          <span data-icon="endpoints"></span>Endpoints
+        </a>
+        <a href="#/flows" id="tab-flows">
+          <span data-icon="flow"></span>Code flows<span class="count" id="flow-count">0</span>
+        </a>
+        <a href="#/directories" id="tab-directories">
+          <span data-icon="folder"></span>Directories
+        </a>
+        <a href="#/all" id="tab-all">
+          <span data-icon="all"></span>All analyses
+          <span class="count" id="all-count">0</span>
+        </a>
+        <details id="tab-overflow" class="actions-dropdown" hidden>
+          <summary aria-controls="tab-overflow-menu">More <span data-icon="down"></span></summary>
+          <div id="tab-overflow-menu"></div>
+        </details>
+      </nav>
+      <div id="job-panel" aria-live="polite"></div><div id="notice" role="status" aria-live="polite"></div>
+      <section id="view"><div class="loading"><span class="loading-dot"></span>Loading demo…</div></section>
+    </main>
+    <div id="ask-widget">
+      <section id="ask-panel" role="dialog" aria-labelledby="ask-title" hidden>
+        <header class="ask-heading"><div><span class="eyebrow">ASK</span><h2 id="ask-title">About this view</h2></div><button type="button" id="ask-new" class="button">New chat</button><button type="button" id="ask-close" class="icon-button" aria-label="Close Ask">×</button></header>
+        <p id="ask-context" class="ask-context"></p>
+        <div id="ask-messages" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
+        <form id="ask-form">
+          <label for="ask-question">Your question</label>
+          <textarea id="ask-question" rows="3" maxlength="4000" required placeholder="What would you like to understand?"></textarea>
+          <div class="ask-form-footer"><span>Uses this view and project source</span><button type="button" id="ask-stop" class="button" hidden>Stop</button><button type="submit" id="ask-send" class="button primary" disabled>Send question ↑</button></div>
+        </form>
+      </section>
+      <button type="button" id="ask-launcher" aria-label="Ask about this view" aria-controls="ask-panel" aria-expanded="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H4l1.5-4A8 8 0 1 1 20 11.5Z"/><path d="M8 10h8M8 14h5"/></svg><span>Ask</span></button>
+    </div>
+    <dialog
+      id="demo-notice-dialog"
+      role="alertdialog"
+      aria-labelledby="demo-notice-title"
+      aria-describedby="demo-notice-message"
+      closedby="any"
+    >
+      <form method="dialog">
+        <div class="source-heading">
+          <h2 id="demo-notice-title">Available in the local app</h2>
+        </div>
+        <div class="action-dialog-body">
+          <p id="demo-notice-message">This action is not available in the read-only demo.</p>
+        </div>
+        <div class="action-dialog-buttons">
+          <button class="button primary" autofocus>OK</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="job-prompts-dialog" aria-labelledby="job-prompts-title">
+      <div class="source-heading"><div><span class="eyebrow">ANALYSIS INPUT</span><h2 id="job-prompts-title">Analysis prompt</h2></div><button type="button" id="close-job-prompts" class="icon-button" aria-label="Close analysis prompt" autofocus>×</button></div>
+      <div class="node-dialog-body">
+        <p id="job-prompts-status" role="status">Loading prompt…</p>
+        <div id="job-prompts-content" hidden>
+          <label for="job-prompt-stage">Analysis stage</label>
+          <select id="job-prompt-stage"></select>
+          <div class="job-input-controls" role="group" aria-label="Inspect analysis input">
+            <button type="button" id="job-input-prompt" class="button" data-job-input="prompt" aria-pressed="true">Prompt</button>
+            <button type="button" id="job-input-schema" class="button" data-job-input="schema" aria-pressed="false">Output schema</button>
+          </div>
+          <p class="job-prompt-location"><span id="job-input-label">Saved prompt</span><code id="job-prompt-path"></code></p>
+          <pre id="job-prompt-text" tabindex="0" aria-label="Exact prompt sent to the assistant"></pre>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <form class="source-heading" method="dialog">
+        <h2 id="settings-title">Settings</h2>
+        <button class="icon-button settings-close" aria-label="Close settings" autofocus>×</button>
+      </form>
+      <div class="node-dialog-body">
+        <fieldset data-assistant class="assistant-field">
+          <legend>AI assistant</legend>
+          <div class="assistant-setting-row">
+            <div class="assistant-options" hidden>
+              <label>
+                <input type="radio" name="settings-assistant" value="codex">
+                <span>Codex</span>
+              </label>
+              <label>
+                <input type="radio" name="settings-assistant" value="claude">
+                <span>Claude Code</span>
+              </label>
+            </div>
+            <p data-assistant-status role="status"></p>
+            <button
+              type="button"
+              id="assistant-checks-info"
+              class="icon-button"
+              data-icon="info"
+              aria-label="How CodeScope detects AI assistants"
+              aria-haspopup="dialog"
+              aria-controls="assistant-checks-dialog"
+              title="How CodeScope detects AI assistants"
+            ></button>
+          </div>
+        </fieldset>
+        <h3 class="settings-heading">Data folder</h3>
+        <p class="settings-description">CodeScope stores saved analyses and job history here.</p>
+        <div id="settings-storage" hidden>
+          <div class="settings-location">
+            <code id="settings-data-directory"></code>
+            <button class="button" id="copy-data-directory" type="button">Copy path</button>
+          </div>
+          <p class="settings-note">
+            Each project’s saved analysis JSON is in
+            <code>projects/&lt;project-id&gt;/understanding.json</code> inside this folder.
+          </p>
+        </div>
+        <p class="settings-status" id="settings-status" role="status"></p>
+      </div>
+    </dialog>
+    <dialog id="assistant-checks-dialog" aria-labelledby="assistant-checks-title">
+      <form class="source-heading" method="dialog">
+        <h2 id="assistant-checks-title">Assistant detection</h2>
+        <button class="icon-button settings-close" aria-label="Close assistant detection">×</button>
+      </form>
+      <div class="node-dialog-body">
+        <p class="settings-description">
+          CodeScope runs these local commands to check which assistants are signed in.
+        </p>
+        <dl class="project-info-fields">
+          <div>
+            <dt>Codex</dt>
+            <dd class="settings-location">
+              <code id="codex-check-command"></code>
+              <button
+                type="button"
+                class="button"
+                data-copy-command="codex-check-command"
+                aria-label="Copy Codex command"
+              >Copy</button>
+            </dd>
+            <dd id="codex-check-result"></dd>
+          </div>
+          <div>
+            <dt>Claude Code</dt>
+            <dd class="settings-location">
+              <code id="claude-check-command"></code>
+              <button
+                type="button"
+                class="button"
+                data-copy-command="claude-check-command"
+                aria-label="Copy Claude Code command"
+              >Copy</button>
+            </dd>
+            <dd id="claude-check-result"></dd>
+          </div>
+        </dl>
+        <p id="command-copy-status" class="settings-status" role="status"></p>
+      </div>
+    </dialog>
+    <dialog id="project-info-dialog" aria-labelledby="project-info-title">
+      <div class="source-heading"><div><span class="eyebrow">PROJECT INFO</span><h2 id="project-info-title"></h2></div><button type="button" id="close-project-info" class="icon-button" aria-label="Close project info" autofocus>×</button></div>
+      <div class="node-dialog-body" id="project-info-body">
+        <dl class="project-info-fields">
+          <div><dt>Directory</dt><dd id="project-path" class="mono"></dd></div>
+        </dl>
+      </div>
+    </dialog>
+    <dialog id="scan-languages-dialog" aria-labelledby="scan-languages-title" closedby="any">
+      <form method="dialog" class="source-heading">
+        <h2 id="scan-languages-title">Files and lines by language</h2>
+        <button class="icon-button" aria-label="Close language breakdown" autofocus>×</button>
+      </form>
+      <div class="node-dialog-body">
+        <table class="scan-language-table" aria-labelledby="scan-languages-title">
+          <thead>
+            <tr>
+              <th scope="col">Language</th>
+              <th scope="col">Files</th>
+              <th scope="col" aria-sort="descending">Lines</th>
+            </tr>
+          </thead>
+          <tbody id="scan-language-rows"></tbody>
+        </table>
+      </div>
+    </dialog>
+    <dialog id="last-analysis-dialog" aria-labelledby="last-analysis-title" closedby="any">
+      <form method="dialog" class="source-heading">
+        <div>
+          <span class="eyebrow" id="last-analysis-project"></span>
+          <h2 id="last-analysis-title">Last analysis</h2>
+        </div>
+        <button class="icon-button" aria-label="Close last analysis" autofocus>×</button>
+      </form>
+      <div class="node-dialog-body" id="last-analysis-body"></div>
+    </dialog>
+    <dialog id="action-dialog" aria-labelledby="action-title" aria-describedby="action-description">
+      <form method="dialog">
+        <div class="source-heading"><div><span class="eyebrow" id="action-project"></span><h2 id="action-title"></h2></div><button type="button" id="close-action" class="icon-button" aria-label="Close confirmation">×</button></div>
+        <div class="action-dialog-body"><p id="action-description"></p><p id="action-usage"></p><p id="action-result"></p></div>
+        <div class="action-dialog-buttons">
+          <button class="button" value="no" autofocus>No, go back</button>
+          <button class="button primary" id="confirm-action" value="yes" data-local-confirm>
+            Yes, proceed
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="new-analysis-dialog" aria-labelledby="new-analysis-title">
+      <form id="new-analysis-form"></form>
+    </dialog>
+    <dialog id="modify-analysis-dialog" aria-labelledby="modify-analysis-title" aria-describedby="modify-analysis-description">
+      <form id="modify-analysis-form" method="dialog">
+        <div class="source-heading"><div><span class="eyebrow" id="modify-analysis-name"></span><h2 id="modify-analysis-title">Modify analysis</h2></div><button type="button" id="close-modify-analysis" class="icon-button" aria-label="Close modification">×</button></div>
+        <div class="project-form-body"><p id="modify-analysis-description">Describe what to change. The updated result will replace this saved analysis when it completes.</p><label for="modification-prompt">What would you like to change?</label><textarea id="modification-prompt" name="prompt" rows="6" required maxlength="4000" placeholder="For example, split the storage component into separate responsibilities and show their connections." autofocus></textarea><p class="form-note">Your current result stays available while the modification runs. Source files stay unchanged.</p></div>
+        <div class="action-dialog-buttons">
+          <button class="button" value="cancel" formnovalidate>Cancel</button>
+          <button class="button primary" value="modify" data-local-confirm>Modify analysis</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="project-dialog" aria-labelledby="add-project-title">
+      <form id="project-form">
+        <div class="source-heading">
+          <h2 id="add-project-title">Add a project</h2>
+          <button
+            type="button"
+            id="close-project"
+            class="icon-button"
+            aria-label="Close Add project"
+          >×</button>
+        </div>
+        <div class="project-form-body">
+          <p>Open a local repository or directory in Code Scan.</p>
+          <label for="project-directory">Directory path</label>
+          <input
+            id="project-directory"
+            name="path"
+            required
+            placeholder="Enter an absolute directory path"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <label for="new-project-name">Project name</label>
+          <input
+            id="new-project-name"
+            name="name"
+            required
+            maxlength="100"
+            autocomplete="off"
+          >
+          <p class="form-note">
+            Code Scan reads files locally. AI analyses send filtered source to your selected
+            provider only when you start one.
+          </p>
+          <p id="project-form-error" role="alert"></p>
+          <button id="submit-project" class="button primary" type="submit" disabled>
+            Add project
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="rename-project-dialog" aria-labelledby="rename-project-title" aria-describedby="rename-project-description">
+      <form id="rename-project-form">
+        <div class="source-heading"><h2 id="rename-project-title">Rename project</h2><button type="button" id="close-rename-project" class="icon-button" aria-label="Close Rename project">×</button></div>
+        <div class="project-form-body"><p id="rename-project-description">Change the display name in CodeScope. The source directory, project URL, and saved analyses stay the same.</p><label for="renamed-project-name">Project name</label><input id="renamed-project-name" name="name" required maxlength="100" autocomplete="off" aria-describedby="rename-project-hint rename-project-error"><p id="rename-project-hint" class="form-note">Choose a unique name. Names are compared without case or surrounding spaces.</p><p id="rename-project-error" role="alert"></p></div>
+        <div class="action-dialog-buttons"><button type="button" id="cancel-rename-project" class="button">Cancel</button><button type="submit" id="save-project-name" class="button primary">Save name</button></div>
+      </form>
+    </dialog>
+    <dialog id="sequence-details-dialog" aria-labelledby="sequence-details-title">
+      <div class="source-heading"><div><span class="eyebrow" id="sequence-details-kind"></span><h2 id="sequence-details-title"></h2></div><button type="button" id="close-sequence-details" class="icon-button" aria-label="Close sequence details" autofocus>×</button></div>
+      <div id="sequence-details-body" class="node-dialog-body"></div>
+      <div id="sequence-message-navigation" role="group" aria-label="Message navigation" hidden>
+        <button type="button" id="sequence-message-previous" class="button" aria-label="Previous message">← Previous</button>
+        <span id="sequence-message-position" role="status" aria-live="polite" aria-atomic="true"></span>
+        <button type="button" id="sequence-message-next" class="button" aria-label="Next message">Next →</button>
+      </div>
+    </dialog>
+    <dialog id="noun-details-dialog" aria-labelledby="noun-details-title">
+      <div class="source-heading"><div><span class="eyebrow">NOUN DETAILS</span><h2 id="noun-details-title"></h2></div><button type="button" id="close-noun-details" class="icon-button" aria-label="Close noun details" autofocus>×</button></div>
+      <div id="noun-details-body" class="node-dialog-body"></div>
+    </dialog>
+    <dialog id="node-dialog" aria-labelledby="node-title">
+      <div class="source-heading"><div><span class="eyebrow" id="node-kind"></span><h2 id="node-title"></h2></div><button type="button" id="close-node" class="icon-button" aria-label="Close component details" autofocus>×</button></div>
+      <div id="node-body" class="node-dialog-body"></div>
+      <div class="node-dialog-footer"><p id="node-delete-error" role="alert"></p><button type="button" id="delete-node" class="button danger">Delete node</button></div>
+    </dialog>
+    <dialog id="delete-node-dialog" aria-labelledby="delete-node-title" aria-describedby="delete-node-description">
+      <form method="dialog">
+        <div class="source-heading"><div><span class="eyebrow">EDIT SAVED DIAGRAM</span><h2 id="delete-node-title">Delete node?</h2></div><button type="button" id="close-delete-node" class="icon-button" aria-label="Close delete confirmation">×</button></div>
+        <div class="action-dialog-body"><p id="delete-node-description"></p><p>This removes the node and all its incoming and outgoing connections from this diagram’s saved JSON. This cannot be undone.</p></div>
+        <div class="action-dialog-buttons">
+          <button class="button" value="no" autofocus>No, keep node</button>
+          <button class="button danger" value="yes" data-local-confirm>Yes, delete node</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog
+      id="analysis-changes-dialog"
+      aria-labelledby="analysis-changes-title"
+      aria-describedby="analysis-changes-date analysis-changes-description"
+    >
+      <div class="source-heading">
+        <div>
+          <span class="eyebrow" id="analysis-changes-name"></span>
+          <h2 id="analysis-changes-title"></h2>
+          <time id="analysis-changes-date" hidden></time>
+        </div>
+        <button
+          type="button"
+          id="close-analysis-changes"
+          class="icon-button"
+          aria-label="Close changed files"
+          autofocus
+        >×</button>
+      </div>
+      <div class="analysis-changes-body">
+        <p id="analysis-changes-description">
+          Files added, modified, removed, or unreadable since this analysis. Removed
+          includes files now excluded by project ignore rules.
+        </p>
+        <ul id="analysis-changes-list"></ul>
+      </div>
+    </dialog>
+    <dialog id="source-dialog" aria-labelledby="source-title">
+      <div class="source-heading">
+        <h2 id="source-title"></h2>
+        <button id="close-source" class="icon-button" aria-label="Close source preview">
+          ×
+        </button>
+      </div>
+      <p class="source-context">
+        <span id="source-context"></span>
+        <span id="source-stale-status" class="file-change-badge" data-change="stale" hidden>
+          File changed since analysis
+        </span>
+      </p>
+      <div id="source-body"></div>
+    </dialog>
+  </body>
+</html>
