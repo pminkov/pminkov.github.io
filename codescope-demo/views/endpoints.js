@@ -1,14 +1,10 @@
 import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
-import {
-  renderAnalysisControls,
-  renderAnalysisFreshness,
-} from '../ui/analysis-controls.js';
-
+import { renderAnalysisControls, renderAnalysisFreshness, } from '../ui/analysis-controls.js';
 // Keep method and path scannable while exposing request details and evidence on demand.
 function renderEndpoint(endpoint) {
-  return /* HTML */ `
+    return /* HTML */ `
     <details class="endpoint-route">
       <summary>
         <span class="endpoint-method">${escape(endpoint.method)}</span>
@@ -29,12 +25,10 @@ function renderEndpoint(endpoint) {
     </details>
   `;
 }
-
 // Group routes by their owning server, including servers with no identified REST routes.
 function renderEndpointServer(server) {
-  const count = server.endpoints.length;
-
-  return /* HTML */ `
+    const count = server.endpoints.length;
+    return /* HTML */ `
     <section class="endpoint-server">
       <header>
         <div>
@@ -51,10 +45,10 @@ function renderEndpointServer(server) {
     </section>
   `;
 }
-
 // Render the project-wide inventory and its source evidence.
 function renderEndpointsContent(project, selected, actionsBusy) {
-  if (!selected) return /* HTML */ `
+    if (!selected)
+        return /* HTML */ `
     <span class="eyebrow">ENDPOINTS</span>
     <h2>Find the REST endpoints in ${escape(project.name)}</h2>
     <p class="lead">
@@ -62,14 +56,10 @@ function renderEndpointsContent(project, selected, actionsBusy) {
       Each endpoint includes its method, path, behavior, and links to the source.
     </p>
   `;
-
-  const count = selected.servers.reduce(
+    const count = selected.servers.reduce(
     // Count server-owned routes without merging identical paths on different servers.
-    (total, server) => total + server.endpoints.length,
-    0,
-  );
-
-  return /* HTML */ `
+    (total, server) => total + server.endpoints.length, 0);
+    return /* HTML */ `
     <div class="content-heading">
       <div>
         <span class="eyebrow">ENDPOINTS</span>
@@ -79,10 +69,10 @@ function renderEndpointsContent(project, selected, actionsBusy) {
       </div>
       ${renderAnalysisControls('endpoints', selected.id, {
         busy: actionsBusy,
-        review: selected.review,
-      })}
+        sourceComparison: selected.sourceComparison,
+    })}
     </div>
-    ${renderAnalysisFreshness(selected.review)}
+    ${renderAnalysisFreshness(selected.sourceComparison)}
     <div class="endpoints-scope">
       <p>${formatText(selected.scope)}</p>
       <span>
@@ -99,18 +89,16 @@ function renderEndpointsContent(project, selected, actionsBusy) {
         <h3>Notes</h3>
         <ul>
           ${selected.notes.map(
-            // Retain source limitations and dynamic routing uncertainties near the inventory.
-            (note) => /* HTML */ `<li>${formatText(note)}</li>`,
-          ).join('')}
+    // Retain source limitations and dynamic routing uncertainties near the inventory.
+    (note) => /* HTML */ `<li>${formatText(note)}</li>`).join('')}
         </ul>
       </section>
     ` : ''}
   `;
 }
-
 // Show a single project-wide endpoint inventory with its saved-result actions.
 export function renderEndpointsView(project, selected, { actionsBusy }) {
-  return /* HTML */ `
+    return /* HTML */ `
     <div class="workspace endpoints-workspace">
       <article class="endpoints-content">
         ${renderEndpointsContent(project, selected, actionsBusy)}

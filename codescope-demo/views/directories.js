@@ -3,31 +3,27 @@ import { renderDirectoryNavigation, renderSubdirectories } from '../ui/directory
 import { renderIcon } from '../ui/icons.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
 import { renderAnalysisControls, renderAnalysisFreshness } from '../ui/analysis-controls.js';
-
 // Render an indexed file row with evidence and source preview controls.
 function renderFileRow(file) {
-  return /* HTML */ `
+    return /* HTML */ `
     <div class="file-row">
       <span class="file-icon">${renderIcon('file')}</span>
       <div>
         <strong>
-          ${
-            file.readable
-              ? /* HTML */ `
+          ${file.readable
+        ? /* HTML */ `
                   <button class="file-button" data-source="${escape(file.path)}">
                     ${escape(file.name)}
                   </button>
                 `
-              : escape(file.name)
-          }
+        : escape(file.name)}
         </strong>
         <p>${formatText(file.description)}</p>
         ${renderSourceDisclosure(file.sources)}
       </div>
       <span class="file-type">${escape(file.name.split('.').at(-1))}</span>
-      ${
-        file.readable
-          ? /* HTML */ `
+      ${file.readable
+        ? /* HTML */ `
               <button
                 class="icon-button file-open"
                 data-source="${escape(file.path)}"
@@ -36,46 +32,40 @@ function renderFileRow(file) {
                 ${renderIcon('arrow')}
               </button>
             `
-          : /* HTML */ `
+        : /* HTML */ `
               <span class="binary-label">No preview</span>
-            `
-      }
+            `}
     </div>
   `;
 }
-
 // Compose a directory's summary, evidence, folders, and file inventory.
 function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actionsBusy }) {
-  const isProjectRoot = node.path === project.tree.path;
-  const freshness = project.hasDirectoryAnalysis ? renderAnalysisFreshness(project.directoryReview)
-    : '';
-  const folders = node.children.filter(
+    const isProjectRoot = node.path === project.tree.path;
+    const freshness = project.hasDirectoryAnalysis
+        ? renderAnalysisFreshness(project.directorySourceComparison)
+        : '';
+    const folders = node.children.filter(
     // Select the current directory's subdirectories for their cards.
-    (child) => child.type === 'directory',
-  );
-  const files = node.children.filter(
+    (child) => child.type === 'directory');
+    const files = node.children.filter(
     // Select the files directly inside the current directory.
-    (child) => child.type === 'file',
-  );
-
-  return /* HTML */ `
+    (child) => child.type === 'file');
+    return /* HTML */ `
     <div class="content-heading">
       <div>
-        ${
-          isProjectRoot
-            ? /* HTML */ `<h2 class="directory-overview-title">Directory overview</h2>`
-            : /* HTML */ `
+        ${isProjectRoot
+        ? /* HTML */ `<h2 class="directory-overview-title">Directory overview</h2>`
+        : /* HTML */ `
                 <div class="eyebrow">DIRECTORY OVERVIEW <span>/</span> ${escape(node.kind)}</div>
                 <h2>${escape(node.title)}</h2>
-              `
-        }
+              `}
         <p class="lead">${project.hasDirectoryAnalysis ? formatText(node.description)
-          : 'Run a directory analysis to add AI explanations to the project’s folder tree.'}</p>
+        : 'Run a directory analysis to add AI explanations to the project’s folder tree.'}</p>
       </div>
       ${project.hasDirectoryAnalysis ? renderAnalysisControls('directories', 'directories', {
         busy: actionsBusy,
-        review: project.directoryReview,
-      }) : ''}
+        sourceComparison: project.directorySourceComparison,
+    }) : ''}
     </div>
     ${freshness ? /* HTML */ `
       <div class="directory-analysis-controls">
@@ -99,28 +89,24 @@ function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actio
         </div>
       </div>
     </div>
-    ${
-      node.highlights?.length
+    ${node.highlights?.length
         ? /* HTML */ `
             <div class="notes-list">
               ${node.highlights
-                .map(
-                  // Render an analyzed directory highlight.
-                  (note) => /* HTML */ `
+            .map(
+        // Render an analyzed directory highlight.
+        (note) => /* HTML */ `
                     <div>
                       ${renderIcon('check')}
                       <span>${formatText(note)}</span>
                     </div>
-                  `,
-                )
-                .join('')}
+                  `)
+            .join('')}
             </div>
           `
-        : ''
-    }
+        : ''}
     ${renderSourceDisclosure(node.sources)}
-    ${
-      node.entry
+    ${node.entry
         ? /* HTML */ `
             <div class="entrypoint">
               <span>${renderIcon('arrow')} START READING</span>
@@ -131,26 +117,22 @@ function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actio
               </button>
             </div>
           `
-        : ''
-    }
+        : ''}
     ${renderSubdirectories(folders, directoryUrl)}
     <section class="files-section">
       <div class="section-label">
         <h3>Files in this directory</h3>
         <span>${files.length} ${files.length === 1 ? 'file' : 'files'}</span>
       </div>
-      ${
-        files.length
-          ? /* HTML */ `
+      ${files.length
+        ? /* HTML */ `
               <div class="file-list">${files.map(renderFileRow).join('')}</div>
             `
-          : /* HTML */ `
+        : /* HTML */ `
               <div class="empty-small">This directory contains subdirectories only.</div>
-            `
-      }
+            `}
     </section>
-    ${
-      project.flows.length
+    ${project.flows.length
         ? /* HTML */ `
             <a class="related-link" href="${projectUrl('flows', project.flows[0]?.id)}">
               <span class="related-icon">${renderIcon('flow')}</span>
@@ -161,23 +143,21 @@ function renderDirectoryContent(project, node, { projectUrl, directoryUrl, actio
               ${renderIcon('arrow')}
             </a>
           `
-        : ''
-    }
+        : ''}
   `;
 }
-
 // Compose directory navigation and content from the current selection and search state.
 export function renderDirectoriesView(project, node, options) {
-  const { query, expanded, projectUrl } = options;
-  // Keep every directory link in the current project.
-  const directoryUrl = (path) => projectUrl('directories', path);
-  const treeOptions = {
-    query,
-    expanded,
-    projectName: project.name,
-    directoryUrl,
-  };
-  return /* HTML */ `
+    const { query, expanded, projectUrl } = options;
+    // Keep every directory link in the current project.
+    const directoryUrl = (path) => projectUrl('directories', path);
+    const treeOptions = {
+        query,
+        expanded,
+        projectName: project.name,
+        directoryUrl,
+    };
+    return /* HTML */ `
     <div class="workspace directory-workspace">
       <aside class="sidebar" aria-label="Directory navigation">
         ${renderDirectoryNavigation(project.tree, node.path, treeOptions)}

@@ -39,7 +39,7 @@
     <link rel="stylesheet" href="./theme.css">
     <link rel="stylesheet" href="./styles.css">
     <link rel="stylesheet" href="./presentation.css">
-    <script src="./app.js?v=4033c4d073f35df8" type="module"></script>
+    <script src="./app.js?v=38b6c8a11ea47c88" type="module"></script>
   </head>
   <body>
     <header class="topbar">
@@ -112,7 +112,7 @@
           </div>
           <details id="project-actions" class="project-actions actions-dropdown" hidden>
             <summary
-              class="project-actions-trigger"
+              class="overflow-trigger"
               aria-label="Project actions"
               title="Project actions"
             >
@@ -218,7 +218,10 @@
         </details>
       </nav>
       <div id="job-panel" aria-live="polite"></div><div id="notice" role="status" aria-live="polite"></div>
-      <section id="view"><div class="loading"><span class="loading-dot"></span>Loading demo…</div></section>
+      <div id="scan-panel"></div>
+      <section id="view">
+        <div class="loading"><span class="loading-dot"></span>Loading demo…</div>
+      </section>
     </main>
     <div id="ask-widget">
       <section id="ask-panel" role="dialog" aria-labelledby="ask-title" hidden>
@@ -300,6 +303,34 @@
             ></button>
           </div>
         </fieldset>
+        <section class="notification-settings" aria-labelledby="notification-settings-title">
+          <h3 class="settings-heading" id="notification-settings-title">Desktop notifications</h3>
+          <label class="notification-choice">
+            <input
+              type="checkbox"
+              id="analysis-notifications-enabled"
+              aria-describedby="analysis-notification-description"
+            >
+            <span>Notify me when an analysis finishes</span>
+          </label>
+          <div class="notification-details">
+            <p class="settings-description" id="analysis-notification-description">
+              Leave a CodeScope tab open while you work in another tab or app.
+            </p>
+            <div class="notification-actions">
+              <button class="button" id="send-test-notification" type="button" disabled>
+                Send test notification
+              </button>
+              <a
+                href="#notification-help-dialog"
+                id="open-notification-help"
+                aria-haspopup="dialog"
+                aria-controls="notification-help-dialog"
+              >Notification help</a>
+            </div>
+            <p class="settings-status" id="analysis-notification-status" role="status"></p>
+          </div>
+        </section>
         <h3 class="settings-heading">Data folder</h3>
         <p class="settings-description">CodeScope stores saved analyses and job history here.</p>
         <div id="settings-storage" hidden>
@@ -313,6 +344,57 @@
           </p>
         </div>
         <p class="settings-status" id="settings-status" role="status"></p>
+      </div>
+    </dialog>
+    <dialog id="notification-help-dialog" aria-labelledby="notification-help-title">
+      <form class="source-heading" method="dialog">
+        <h2 id="notification-help-title">Desktop notification help</h2>
+        <button
+          class="icon-button settings-close"
+          aria-label="Close notification help"
+          autofocus
+        >×</button>
+      </form>
+      <div class="node-dialog-body notification-help">
+        <section>
+          <h3 class="settings-heading">Allow CodeScope in your browser</h3>
+          <p>
+            Check <strong>Notify me when an analysis finishes</strong> in CodeScope and choose
+            <strong>Allow</strong> when your browser asks. If you previously blocked notifications,
+            allow them in your browser’s site permissions for this CodeScope address. In Chrome,
+            open <strong>View site information</strong> beside the address bar and turn on
+            <strong>Notifications</strong>.
+          </p>
+        </section>
+        <section>
+          <h3 class="settings-heading">Show banners on your desktop</h3>
+          <ul>
+            <li>
+              <strong>macOS.</strong> Open <strong>System Settings → Notifications</strong>,
+              select your browser, and turn on <strong>Allow notifications</strong>.
+              Enable <strong>Desktop</strong> under Alert Style, or choose <strong>Banners</strong>
+              or <strong>Alerts</strong> if those options appear. If Google Chrome is listed twice,
+              check the settings for both entries.
+            </li>
+            <li>
+              <strong>Windows.</strong> Open <strong>Settings → System → Notifications</strong>
+              (<strong>Notifications &amp; actions</strong> on Windows 10). Turn on notifications,
+              select your browser, and enable <strong>Show notification banners</strong>.
+            </li>
+          </ul>
+          <p>
+            If Focus or Do Not Disturb is on, allow your browser through it
+            or pause it for the test.
+          </p>
+        </section>
+        <section>
+          <h3 class="settings-heading">Send another test</h3>
+          <p>
+            Close this dialog and select <strong>Send test notification</strong>.
+            For analysis alerts, leave the CodeScope tab open while you switch to another tab
+            or app.
+          </p>
+        </section>
       </div>
     </dialog>
     <dialog id="assistant-checks-dialog" aria-labelledby="assistant-checks-title">
@@ -406,14 +488,67 @@
     <dialog id="new-analysis-dialog" aria-labelledby="new-analysis-title">
       <form id="new-analysis-form"></form>
     </dialog>
-    <dialog id="modify-analysis-dialog" aria-labelledby="modify-analysis-title" aria-describedby="modify-analysis-description">
-      <form id="modify-analysis-form" method="dialog">
-        <div class="source-heading"><div><span class="eyebrow" id="modify-analysis-name"></span><h2 id="modify-analysis-title">Modify analysis</h2></div><button type="button" id="close-modify-analysis" class="icon-button" aria-label="Close modification">×</button></div>
-        <div class="project-form-body"><p id="modify-analysis-description">Describe what to change. The updated result will replace this saved analysis when it completes.</p><label for="modification-prompt">What would you like to change?</label><textarea id="modification-prompt" name="prompt" rows="6" required maxlength="4000" placeholder="For example, split the storage component into separate responsibilities and show their connections." autofocus></textarea><p class="form-note">Your current result stays available while the modification runs. Source files stay unchanged.</p></div>
-        <div class="action-dialog-buttons">
-          <button class="button" value="cancel" formnovalidate>Cancel</button>
-          <button class="button primary" value="modify" data-local-confirm>Modify analysis</button>
+    <dialog id="rename-diagram-dialog" aria-labelledby="rename-diagram-title">
+      <form method="dialog">
+        <div class="source-heading">
+          <h2 id="rename-diagram-title">Rename diagram</h2>
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="Close rename dialog"
+            data-close-rename-diagram
+          >×</button>
         </div>
+        <div class="project-form-body">
+          <label for="diagram-title">Diagram title</label>
+          <input id="diagram-title" name="title" required pattern=".*\S.*" autofocus>
+        </div>
+        <div class="action-dialog-buttons">
+          <button type="button" class="button" data-close-rename-diagram>Cancel</button>
+          <button class="button primary" value="save">Save title</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog
+      id="modify-analysis-dialog"
+      class="analysis-prompt-dialog"
+      aria-labelledby="modify-analysis-label modify-analysis-name"
+      aria-describedby="modify-analysis-description"
+    >
+      <form id="modify-analysis-form" method="dialog">
+        <header class="analysis-prompt-heading">
+          <p class="analysis-prompt-kind" id="modify-analysis-label">Modify analysis</p>
+          <h2 id="modify-analysis-name"></h2>
+          <button
+            type="button"
+            id="close-modify-analysis"
+            class="icon-button analysis-prompt-dismiss"
+            aria-label="Close modification"
+          >×</button>
+        </header>
+        <div class="analysis-prompt-body">
+          <label class="analysis-prompt-label" for="modification-prompt">What should change?</label>
+          <textarea
+            id="modification-prompt"
+            name="prompt"
+            rows="3"
+            required
+            maxlength="4000"
+            placeholder="For example, explain how errors are handled."
+            autofocus
+          ></textarea>
+        </div>
+        <footer class="analysis-prompt-footer">
+          <p id="modify-analysis-description">
+            The updated result replaces this analysis when the run succeeds.
+          </p>
+          <div class="analysis-prompt-actions">
+            <button class="button" value="cancel" formnovalidate>Cancel</button>
+            <button class="button primary" value="modify" data-local-confirm>
+              Modify analysis
+            </button>
+          </div>
+        </footer>
       </form>
     </dialog>
     <dialog id="project-dialog" aria-labelledby="add-project-title">
@@ -491,6 +626,21 @@
           <button class="button danger" value="yes" data-local-confirm>Yes, delete node</button>
         </div>
       </form>
+    </dialog>
+    <dialog
+      id="analysis-prompts-dialog"
+      class="analysis-prompt-dialog"
+      aria-labelledby="analysis-prompts-label analysis-prompts-name"
+      closedby="any"
+    >
+      <header class="analysis-prompt-heading">
+        <p class="analysis-prompt-kind" id="analysis-prompts-label">Prompts</p>
+        <h2 id="analysis-prompts-name"></h2>
+        <form class="analysis-prompt-dismiss" method="dialog">
+          <button class="icon-button" aria-label="Close prompts" autofocus>×</button>
+        </form>
+      </header>
+      <div class="analysis-prompt-body" id="analysis-prompts-body"></div>
     </dialog>
     <dialog
       id="analysis-changes-dialog"

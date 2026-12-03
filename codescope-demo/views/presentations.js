@@ -2,15 +2,10 @@ import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderPresentationDiagram } from '../ui/presentation-diagram.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
-import {
-  renderAnalysisControls,
-  renderAnalysisFreshness,
-  renderAnalysisLabel,
-} from '../ui/analysis-controls.js';
-
+import { renderAnalysisControls, renderAnalysisFreshness, renderAnalysisLabel, } from '../ui/analysis-controls.js';
 // Render the visual slide independently from navigation, notes, and browser state.
 export function renderPresentationSlide(slide, index, total, projectName) {
-  return /* HTML */ `
+    return /* HTML */ `
     <article class="deck-slide deck-layout-${escape(slide.layout)}">
       <header class="deck-slide-header">
         <span class="deck-brand">CODESCOPE <span>/ ${escape(projectName)}</span></span>
@@ -23,9 +18,8 @@ export function renderPresentationSlide(slide, index, total, projectName) {
         ${slide.bullets.length ? /* HTML */ `
           <ul class="deck-bullets">
             ${slide.bullets.map(
-              // Render talking points with only the app's supported inline formatting.
-              (bullet) => `<li>${formatText(bullet)}</li>`,
-            ).join('')}
+    // Render talking points with only the app's supported inline formatting.
+    (bullet) => `<li>${formatText(bullet)}</li>`).join('')}
           </ul>
         ` : ''}
       </div>
@@ -40,21 +34,18 @@ export function renderPresentationSlide(slide, index, total, projectName) {
     </article>
   `;
 }
-
 // Render notes separately so slide changes can preserve the fullscreen stage element.
 export function renderPresentationNotes(slide) {
-  return /* HTML */ `
+    return /* HTML */ `
     <h3>Speaker notes</h3>
     <p>${formatText(slide.notes || 'No speaker notes for this slide.')}</p>
     ${renderSourceDisclosure(slide.sources)}
   `;
 }
-
 // Render a deck workspace with saved decks, slide outline, and presenter controls.
-export function renderPresentationsView(project, selected, {
-  projectUrl, actionsBusy, slideIndex = 0,
-}) {
-  if (!selected) return /* HTML */ `
+export function renderPresentationsView(project, selected, { projectUrl, actionsBusy, slideIndex = 0 }) {
+    if (!selected)
+        return /* HTML */ `
     <article class="empty-analysis presentation-empty">
       <span class="eyebrow">PRESENTATION</span>
       <h2>Turn your codebase into a story</h2>
@@ -67,10 +58,9 @@ export function renderPresentationsView(project, selected, {
       </div>
     </article>
   `;
-  const slide = selected.slides[slideIndex];
-  const exportUrl = `/api/projects/${project.id}/presentations/${selected.id}/export`;
-
-  return /* HTML */ `
+    const slide = selected.slides[slideIndex];
+    const exportUrl = `/api/projects/${project.id}/presentations/${selected.id}/export`;
+    return /* HTML */ `
     <div class="workspace presentation-workspace">
       <aside class="sidebar presentation-sidebar" aria-label="Presentation navigation">
         <div class="sidebar-heading">
@@ -80,8 +70,8 @@ export function renderPresentationsView(project, selected, {
         <h3 class="tiny-label saved-analysis-count">${project.presentations.length} SAVED</h3>
         <nav class="flow-options presentation-decks" aria-label="Saved presentations">
           ${project.presentations.map(
-            // Keep every saved deck independently addressable and selectable.
-            (deck, index) => /* HTML */ `
+    // Keep every saved deck independently addressable and selectable.
+    (deck, index) => /* HTML */ `
               <a
                 href="${projectUrl('presentations', deck.id)}"
                 class="flow-option ${deck.id === selected.id ? 'active' : ''}"
@@ -94,14 +84,13 @@ export function renderPresentationsView(project, selected, {
                 </div>
                 ${renderIcon('arrow')}
               </a>
-            `,
-          ).join('')}
+            `).join('')}
         </nav>
         <h3 class="eyebrow">SLIDE OUTLINE</h3>
         <nav class="presentation-outline" aria-label="Slides">
           ${selected.slides.map(
-            // Numbered buttons expose slide selection to pointer and keyboard users.
-            (entry, index) => /* HTML */ `
+    // Numbered buttons expose slide selection to pointer and keyboard users.
+    (entry, index) => /* HTML */ `
               <button
                 type="button"
                 data-presentation-slide="${index}"
@@ -109,8 +98,7 @@ export function renderPresentationsView(project, selected, {
               >
                 <span>${String(index + 1).padStart(2, '0')}</span>${escape(entry.title)}
               </button>
-            `,
-          ).join('')}
+            `).join('')}
         </nav>
       </aside>
       <section class="presentation-content">
@@ -121,10 +109,10 @@ export function renderPresentationsView(project, selected, {
             <p>${formatText(selected.description)}</p>
           </div>
           ${renderAnalysisControls('presentations', selected.id, {
-            busy: actionsBusy, review: selected.review,
-          })}
+        busy: actionsBusy, sourceComparison: selected.sourceComparison,
+    })}
         </div>
-        ${renderAnalysisFreshness(selected.review)}
+        ${renderAnalysisFreshness(selected.sourceComparison)}
         <div class="presentation-toolbar">
           <button type="button" class="button" data-presentation-action="present">
             Present
@@ -172,10 +160,9 @@ export function renderPresentationsView(project, selected, {
     </div>
   `;
 }
-
 // Export a self-contained deck with SVG diagrams, anchor navigation, and printable slides.
 export function renderPresentationDocument(deck, projectName, css, theme = 'dark') {
-  return /* HTML */ `<!doctype html>
+    return /* HTML */ `<!doctype html>
 <html lang="en" data-theme="${theme === 'light' ? 'light' : 'dark'}">
   <head>
     <meta charset="utf-8">
@@ -186,27 +173,25 @@ export function renderPresentationDocument(deck, projectName, css, theme = 'dark
   <body class="deck-export">
     <main>
       ${deck.slides.map(
-        // Use ordinary anchors so the exported HTML works offline without scripts.
-        (slide, index) => /* HTML */ `
+    // Use ordinary anchors so the exported HTML works offline without scripts.
+    (slide, index) => /* HTML */ `
           <section class="deck-export-page" id="slide-${index + 1}">
             ${renderPresentationSlide(slide, index, deck.slides.length, projectName)}
             <nav class="deck-export-navigation" aria-label="Slide ${index + 1} navigation">
               ${index ? `<a href="#slide-${index}">← Previous</a>` : '<span></span>'}
               <span>${index + 1} / ${deck.slides.length}</span>
               ${index + 1 < deck.slides.length
-                ? `<a href="#slide-${index + 2}">Next →</a>` : '<a href="#slide-1">Start ↑</a>'}
+        ? `<a href="#slide-${index + 2}">Next →</a>` : '<a href="#slide-1">Start ↑</a>'}
             </nav>
             <details class="deck-export-notes">
               <summary>Speaker notes and sources</summary>
               <p>${formatText(slide.notes)}</p>
               <ul>${slide.sources.map(
-                // Portable source references remain readable without access to the local app.
-                (source) => `<li>${escape(source.path)}:${source.line}</li>`,
-              ).join('')}</ul>
+    // Portable source references remain readable without access to the local app.
+    (source) => `<li>${escape(source.path)}:${source.line}</li>`).join('')}</ul>
             </details>
           </section>
-        `,
-      ).join('')}
+        `).join('')}
     </main>
   </body>
 </html>`;
