@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A clickable design for switching between ChatGPT and Codex workspaces.">
+  <title>ChatGPT &amp; Codex · Workspace prototype</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #212121;
+      --surface: #2b2b2b;
+      --inset: #373737;
+      --bubble: #303030;
+      --line: #414141;
+      --ink: #ededed;
+      --muted: #b0b0b0;
+      --accent: #e4e4e4;
+      --tint: #343434;
+      --rail: #171717;
+      --rail-text: #eaeaea;
+      --rail-muted: #ababab;
+      --rail-line: #393939;
+      --rail-hover: #252525;
+      --rail-active: #303030;
+      --switch-track: #111111;
+      --switch-selected: #414141;
+      --focus: #bfbfbf;
+      --shadow: 0 3px 12px rgb(0 0 0 / 12%);
+      --rail-width: clamp(250px, 21vw, 290px);
+      --bar-height: 72px;
+      --measure: 730px;
+      --gutter: clamp(24px, 4.5vw, 76px);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --page: #f6f6f6;
+      --surface: #fcfcfc;
+      --inset: #e9e9e9;
+      --bubble: #e8e8e8;
+      --line: #d1d1d1;
+      --ink: #212121;
+      --muted: #606060;
+      --accent: #343434;
+      --tint: #e3e3e3;
+      --rail: #ededed;
+      --rail-text: #242424;
+      --rail-muted: #595959;
+      --rail-line: #cccccc;
+      --rail-hover: #e5e5e5;
+      --rail-active: #dcdcdc;
+      --switch-track: #dedede;
+      --switch-selected: #fafafa;
+      --focus: #565656;
+      --shadow: 0 3px 12px rgb(0 0 0 / 5%);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--ink); }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; color: inherit; }
+    button:disabled { cursor: default; }
+    button, textarea { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    button[hidden], [hidden] { display: none !important; }
+    .icon-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .icon {
+      width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
+      stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65;
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+    }
+    .app { height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; }
+    .topbar {
+      flex: 0 0 var(--bar-height); display: flex; min-width: 0;
+      background: var(--page); border-bottom: 1px solid var(--line);
+    }
+    .product-rail {
+      flex: 0 0 var(--rail-width); display: flex; align-items: center;
+      padding: 0 19px; background: var(--rail); color: var(--rail-text);
+    }
+    .switcher {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 100%;
+      background: var(--switch-track); border: 1px solid var(--rail-line); padding: 3px; border-radius: 10px;
+    }
+    .product {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      height: 35px; padding: 0 7px; border: 0; border-radius: 7px;
+      background: transparent; color: var(--rail-muted); font-weight: 500; font-size: .91rem;
+      transition: background .14s, color .14s;
+    }
+    .product .icon { width: 17px; height: 17px; }
+    .product:hover { color: var(--rail-text); background: var(--rail-hover); }
+    .product[aria-selected="true"] { background: var(--switch-selected); color: var(--rail-text); font-weight: 650; }
+    .topline {
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: 17px;
+      padding: 0 clamp(18px, 2.7vw, 46px);
+    }
+    .icon-button, .pin-button, .nav-toggle {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      border-radius: 7px; min-height: 35px; padding: 7px;
+    }
+    .icon-button:hover, .pin-button:hover, .nav-toggle:hover { background: var(--inset); color: var(--ink); }
+    .top-divider { width: 1px; height: 19px; background: var(--line); flex: none; }
+    .breadcrumbs { min-width: 0; display: flex; align-items: center; gap: 10px; font-size: .87rem; }
+    .crumb-parent, .crumb-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .crumb-parent { color: var(--muted); flex: 0 1 auto; }
+    .crumb-title { font-weight: 600; }
+    .crumb-slash { color: var(--muted); opacity: .65; }
+    .pin-button {
+      flex: none; margin-left: auto; padding: 6px 10px; font-size: .84rem;
+      background: var(--surface); border-color: var(--line);
+    }
+    .pin-button .icon { width: 14px; height: 14px; }
+    .mobile-nav-text { display: none; }
+    @media (min-width: 641px) {
+      .mobile-title {
+        position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+        overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+      }
+    }
+
+    .workspace { display: flex; flex: 1; min-height: 0; }
+    .sidebar {
+      flex: 0 0 var(--rail-width); min-height: 0; display: flex; flex-direction: column;
+      background: var(--rail); color: var(--rail-text);
+    }
+    .nav-scroll {
+      flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 19px 14px 22px;
+      scrollbar-width: thin; scrollbar-color: var(--rail-line) transparent;
+    }
+    .shortcuts { display: grid; gap: 4px; margin: 0 4px 23px; }
+    .new-chat, .dot-link {
+      width: 100%; display: flex; align-items: center; gap: 10px;
+      border: 0; border-radius: 8px; text-align: left; font-size: .93rem; padding: 0 13px;
+    }
+    .new-chat { min-height: 42px; color: var(--rail-text); background: var(--rail-hover); border: 1px solid var(--rail-line); font-weight: 600; }
+    .new-chat:hover { background: var(--rail-active); }
+    .dot-link { min-height: 38px; background: transparent; color: var(--rail-text); }
+    .dot-link .icon { color: var(--rail-text); }
+    .dot-link:hover, .nav-row:hover, .section-toggle:hover { background: var(--rail-hover); }
+    .dot-link[aria-current="page"], .nav-row[aria-current="page"] { background: var(--rail-active); color: var(--rail-text); }
+    .nav-group + .nav-group { margin-top: 21px; }
+    .group-label, .section-toggle {
+      display: flex; align-items: center; gap: 7px; width: 100%; min-height: 29px;
+      margin: 0; padding: 3px 12px; font-size: .82rem; font-weight: 600;
+      color: var(--rail-muted); letter-spacing: .01em;
+    }
+    .section-toggle { border: 0; border-radius: 6px; background: transparent; text-align: left; }
+    .section-toggle .count {
+      margin-left: auto; color: var(--rail-muted); font-family: ui-monospace, Menlo, monospace;
+      font-size: .76rem; font-variant-numeric: tabular-nums;
+    }
+    .disclosure { width: 14px; height: 14px; transition: transform .15s; }
+    button[aria-expanded="true"] > .disclosure { transform: rotate(90deg); }
+    .rows { display: grid; gap: 2px; margin-top: 3px; }
+    .nav-row {
+      width: 100%; min-width: 0; min-height: 35px; display: flex; align-items: center; gap: 10px;
+      padding: 7px 12px; border: 0; border-radius: 6px; text-align: left;
+      background: transparent; color: var(--rail-text); font-size: .89rem; line-height: 1.35;
+    }
+    .nav-row .icon { width: 15px; height: 15px; color: var(--rail-muted); }
+    .nav-row[aria-current="page"] .icon { color: var(--rail-text); }
+    .nav-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .project-branch { min-width: 0; }
+    .project-head { display: flex; align-items: center; gap: 2px; }
+    .project-head .nav-row { flex: 1; font-weight: 600; }
+    .branch-toggle {
+      display: grid; place-items: center; flex: 0 0 32px; height: 32px; padding: 0;
+      border: 0; border-radius: 6px; background: transparent; color: var(--rail-muted);
+    }
+    .branch-toggle:hover { background: var(--rail-hover); color: var(--rail-text); }
+    .project-threads {
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px;
+      margin: 0 0 7px 19px; padding-left: 8px; border-left: 1px solid var(--rail-line);
+    }
+    .project-threads .nav-row { min-height: 29px; padding: 5px 8px; color: var(--rail-muted); }
+    .project-threads .nav-row:hover, .project-threads .nav-row[aria-current="page"] { color: var(--rail-text); }
+    .nav-empty { margin: 6px 12px 2px; color: var(--rail-muted); font-size: .84rem; }
+    .rail-foot { border-top: 1px solid var(--rail-line); padding: 14px 20px; }
+    .appearance { display: flex; gap: 4px; }
+    .theme-choice {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 7px 12px; min-height: 34px; border: 1px solid transparent;
+      border-radius: 7px; color: var(--rail-muted); background: transparent; font-size: .81rem;
+    }
+    .theme-choice .icon { width: 15px; height: 15px; }
+    .theme-choice:hover { background: var(--rail-hover); }
+    .theme-choice[aria-pressed="true"] { border-color: var(--rail-line); color: var(--rail-text); background: var(--rail-active); }
+    .app[data-rail="closed"] .sidebar { display: none; }
+
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .scroll-pane { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--line) transparent; }
+    .scroll-pane:focus { outline: 0; }
+    .content, .composer-inner { width: min(var(--measure), calc(100% - 2 * var(--gutter))); margin-inline: auto; }
+    .content { padding-block: clamp(24px, 4.4vh, 51px) 28px; }
+    .conversation { display: grid; gap: 24px; }
+    .user-message { display: flex; justify-content: flex-end; }
+    .user-bubble {
+      max-width: min(90%, 540px); padding: 13px 18px; border-radius: 15px 15px 4px 15px;
+      background: var(--bubble); color: var(--ink); font-size: 1rem; line-height: 1.5;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .author { display: flex; align-items: center; gap: 9px; font-size: .9rem; font-weight: 650; margin-bottom: 8px; }
+    .author-mark {
+      display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+      border-radius: 8px; background: var(--tint); color: var(--accent);
+    }
+    .author-mark .icon { width: 16px; height: 16px; }
+    .reply-text { margin: 0; max-width: 65ch; font-size: 1rem; line-height: 1.58; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .artwork {
+      display: block; width: min(100%, 570px); margin-top: 15px; overflow: hidden; padding: 0;
+      border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+      color: var(--ink); text-align: left; box-shadow: var(--shadow);
+    }
+    .artwork:hover { border-color: var(--accent); }
+    .artwork:hover .art-open { color: var(--accent); }
+    .poster-frame { display: block; position: relative; container-type: inline-size; }
+    .poster {
+      position: relative; display: block; width: 100%; aspect-ratio: 2.62; overflow: hidden;
+      isolation: isolate; background: #232b42; color: #f9ecc8;
+    }
+    .poster::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+      background: repeating-linear-gradient(0deg, transparent 0 2px, rgb(250 236 215 / 3%) 2px 3px);
+    }
+    .poster-type { position: absolute; z-index: 2; inset: 8.5% auto 9.5% 5.5%; display: flex; flex-direction: column; align-items: flex-start; }
+    .poster-kicker, .poster-date {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: max(9px, 1.68cqw); line-height: 1.2; letter-spacing: .15em; text-transform: uppercase;
+    }
+    .poster-title {
+      display: block; margin-block: auto; font-family: Georgia, "Times New Roman", serif;
+      font-style: italic; font-weight: 400; font-size: 9cqw; letter-spacing: -.075em; line-height: .91;
+    }
+    .poster-title span { display: block; }
+    .poster-date { display: flex; align-items: center; gap: 1.6cqw; letter-spacing: .08em; }
+    .poster-date::before { content: ""; width: 4.5cqw; height: 1px; background: #f8e4bc; }
+    .record {
+      position: absolute; display: block; left: 57%; width: 57%; height: 158%; top: -29%; border-radius: 50%;
+      transform: rotate(-26deg) scaleX(.79); background-color: #ec8969;
+      background-image: repeating-radial-gradient(ellipse closest-side at 50% 50%, transparent 0 3%, #262c40 3.25% 4.65%);
+      border: 1px solid #e78c71; box-shadow: -1.1cqw .6cqw 0 #f0d69c;
+    }
+    .record::before, .record::after { content: ""; position: absolute; border-radius: 50%; }
+    .record::before { inset: 33.5%; background: #f0d69c; border: .6cqw solid #292e40; }
+    .record::after { inset: 47.8%; background: #242c41; }
+    .art-footer {
+      display: flex; align-items: center; gap: 9px; min-height: 43px; padding: 9px 13px;
+      font-size: .82rem; line-height: 1.3;
+    }
+    .art-footer > .icon { width: 16px; height: 16px; color: var(--muted); }
+    .art-name { font-weight: 600; }
+    .art-open { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); }
+    .art-open .icon { width: 14px; height: 14px; }
+
+    .code-card {
+      width: min(100%, 640px); min-width: 0; margin-top: 15px; overflow: hidden;
+      border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--ink);
+    }
+    .code-head { display: flex; align-items: center; gap: 8px; padding: 8px 13px; background: var(--inset); color: var(--muted); }
+    .code-head .icon { width: 15px; height: 15px; }
+    .code-head code { font-size: .82rem; }
+    .copy-code {
+      display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 7px;
+      border: 0; border-radius: 5px; background: transparent; color: inherit; font-size: .8rem;
+    }
+    .copy-code:hover { background: var(--surface); color: var(--ink); }
+    .code-card pre { margin: 0; padding: 17px; overflow: auto; font: .86rem/1.7 ui-monospace, Menlo, Consolas, monospace; tab-size: 2; }
+    .token-keyword { color: var(--ink); font-weight: 650; }
+    .token-name { color: var(--muted); }
+
+    .composer-area { flex: none; padding-block: 10px max(16px, env(safe-area-inset-bottom)); }
+    .composer {
+      display: flex; align-items: flex-end; gap: 9px; padding: 11px 12px 11px 18px;
+      min-height: 60px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 15px; box-shadow: var(--shadow);
+    }
+    .composer:focus-within { border-color: var(--accent); }
+    .composer textarea {
+      display: block; flex: 1; min-width: 0; resize: none; margin: 0; padding: 6px 0;
+      min-height: 36px; max-height: 116px; border: 0; outline: 0; background: transparent;
+      color: var(--ink); font-size: 1rem; line-height: 24px;
+    }
+    .composer textarea::placeholder { color: var(--muted); opacity: 1; }
+    .send {
+      flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0;
+      border-radius: 10px; background: var(--accent); color: var(--page);
+    }
+    .send:disabled { background: var(--inset); color: var(--muted); }
+    .send .icon { width: 18px; height: 18px; stroke-width: 2; }
+    .composer-note { display: flex; justify-content: space-between; gap: 10px; padding: 8px 3px 0; color: var(--muted); font-size: .76rem; }
+
+    .view-intro { padding: clamp(30px, 9vh, 108px) 0 12px; }
+    .view-mark {
+      display: inline-flex; justify-content: center; align-items: center; width: 47px; height: 47px;
+      margin-bottom: 19px; border: 1px solid var(--line); border-radius: 13px;
+      color: var(--accent); background: var(--tint);
+    }
+    .view-mark .icon { width: 23px; height: 23px; }
+    .view-intro h1, .project-view h1 {
+      margin: 0; font-size: clamp(1.8rem, 2.8vw, 2.4rem);
+      font-weight: 600; letter-spacing: -.035em; line-height: 1.15; overflow-wrap: anywhere;
+    }
+    .view-intro p, .project-view > p { max-width: 56ch; margin: 12px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.55; }
+    .suggestions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 24px; }
+    .suggestion, .project-new {
+      display: inline-flex; align-items: center; gap: 8px; padding: 10px 13px; border: 1px solid var(--line);
+      border-radius: 8px; background: var(--surface); color: var(--ink); font-size: .88rem;
+    }
+    .suggestion:hover, .project-new:hover, .project-chat:hover { border-color: var(--accent); background: var(--inset); }
+    .suggestion .icon, .project-new .icon { width: 15px; height: 15px; }
+    .project-view { padding: 12px 0; }
+    .project-new { margin-top: 18px; }
+    .project-view h2 { margin: 36px 0 10px; font-size: 1rem; }
+    .project-chats { display: grid; gap: 8px; }
+    .project-chat {
+      display: flex; align-items: center; gap: 11px; min-width: 0; text-align: left;
+      padding: 15px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface);
+    }
+    .project-chat > .icon { color: var(--accent); }
+    .project-chat > .icon:last-child { width: 15px; height: 15px; margin-left: auto; }
+    .project-chat-copy { display: grid; gap: 4px; min-width: 0; }
+    .project-chat-copy strong { font-size: .94rem; overflow-wrap: anywhere; }
+    .project-chat-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; color: var(--muted); }
+
+    .preview-dialog {
+      width: min(870px, calc(100% - 32px)); max-height: 92dvh; padding: 0; overflow: auto;
+      border: 1px solid var(--line); border-radius: 13px; color: var(--ink); background: var(--surface);
+      box-shadow: 0 24px 90px rgb(0 0 0 / 30%);
+    }
+    .preview-dialog::backdrop { background: rgb(0 0 0 / 66%); }
+    .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 15px; }
+    .dialog-head h2 { margin: 0; font-size: .93rem; font-weight: 600; }
+    @media (min-width: 1500px) { :root { --measure: 790px; } }
+    @media (min-width: 641px) and (max-width: 920px) {
+      :root { --rail-width: 225px; --gutter: 24px; --bar-height: 65px; }
+      .product-rail { padding-inline: 13px; }
+      .nav-scroll { padding-inline: 9px; }
+      .topline { padding-inline: 16px; gap: 10px; }
+    }
+    @media (max-width: 640px) {
+      :root { --bar-height: 62px; --gutter: 18px; }
+      .topbar { justify-content: space-between; align-items: stretch; background: var(--rail); border-color: var(--rail-line); }
+      .product-rail { flex: 0 1 226px; min-width: 0; padding: 0 0 0 13px; }
+      .product { height: 34px; }
+      .topline { flex: none; padding: 0 12px 0 6px; gap: 0; }
+      .top-divider, .breadcrumbs, .topline .pin-button { display: none; }
+      .app[data-mobile-list="closed"] .topline .pin-button:not([hidden]) {
+        display: inline-flex; min-width: 32px; margin-left: 2px; padding: 7px;
+        background: transparent; color: var(--rail-text); border-color: var(--rail-line);
+      }
+      .topline .pin-button span { display: none; }
+      .topline .pin-button[aria-pressed="true"] .icon { fill: currentColor; }
+      .nav-toggle { color: var(--rail-text); font-size: .83rem; }
+      .nav-toggle:hover { background: var(--rail-hover); color: var(--rail-text); }
+      .mobile-nav-text { display: inline; }
+      .workspace { position: relative; }
+      .sidebar, .app[data-rail="closed"] .sidebar { display: none; flex: 1; }
+      .app[data-mobile-list="open"] .sidebar { display: flex; }
+      .app[data-mobile-list="open"] .main { display: none; }
+      .nav-scroll { padding: 13px 13px 20px; }
+      .nav-row, .project-threads .nav-row { min-height: 40px; }
+      .branch-toggle { flex-basis: 40px; height: 40px; }
+      .nav-group + .nav-group { margin-top: 15px; }
+      .shortcuts { margin-bottom: 15px; }
+      .rail-foot { padding: 9px 16px max(9px, env(safe-area-inset-bottom)); }
+      .mobile-title {
+        display: block; margin: 0 0 17px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+        font-size: 1rem; font-weight: 600; overflow-wrap: anywhere;
+      }
+      .content { padding-top: 18px; }
+      .conversation { gap: 18px; }
+      .user-bubble { max-width: 94%; }
+      .composer-area { padding-top: 6px; }
+      .composer-note .key-hint { display: none; }
+    }
+    @media (max-height: 640px) and (min-width: 641px) {
+      :root { --bar-height: 59px; }
+      .nav-scroll { padding-top: 12px; }
+      .shortcuts { margin-bottom: 12px; }
+      .nav-group + .nav-group { margin-top: 11px; }
+      .rail-foot { padding-block: 8px; }
+      .content { padding-top: 18px; }
+      .view-intro { padding-top: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="i-codex" viewBox="0 0 24 24"><rect x="2.8" y="4.4" width="18.4" height="15.2" rx="3"/><path d="m6.5 8.8 3 3.2-3 3.2M13 15.2h4.1"/></symbol>
+      <symbol id="i-compose" viewBox="0 0 24 24"><path d="M12 4H5.8A2.8 2.8 0 0 0 3 6.8v11.4A2.8 2.8 0 0 0 5.8 21h11.4a2.8 2.8 0 0 0 2.8-2.8V12M15.6 4.5l3.9 3.9M9 15l1-4.6 7.8-7.8a1.5 1.5 0 0 1 2.1 0l1.5 1.5a1.5 1.5 0 0 1 0 2.1L13.6 14z"/></symbol>
+      <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><circle cx="18" cy="6.3" r="2.2" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="m14.2 3.5 6.3 6.3-3.4.6-3.5 4.2.2 3.2-7.6-7.6 3.2.2 4.2-3.5zM9.5 14.5 3.8 20.2"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5.5 4.5h13a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5.5 3v-3.2A2.5 2.5 0 0 1 3 15V7a2.5 2.5 0 0 1 2.5-2.5Z"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5.5A1.5 1.5 0 0 1 4.5 4h5L12 7h7.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="i-panel" viewBox="0 0 24 24"><rect x="2.8" y="4.2" width="18.4" height="15.6" rx="2.8"/><path d="M9.3 4.5v15"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5m0-14.2-1.5 1.5M6.4 17.6l-1.5 1.5"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.4 14.5A8.8 8.8 0 0 1 9.5 3.6a8.8 8.8 0 1 0 10.9 10.9Z"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 2.7-8L4 4Zm2.7 8H16"/></symbol>
+      <symbol id="i-art" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.3"/><path d="m5 18 4.5-4.5 2.5 2.4 3.8-4.5 4.8 5.8"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5.5A2.5 2.5 0 0 0 12.5 3h-7A2.5 2.5 0 0 0 3 5.5v7A2.5 2.5 0 0 0 5.5 15H8"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    </defs>
+  </svg>
+  <div id="app" class="app" data-rail="open" data-mobile-list="open">
+    <header class="topbar">
+      <div class="product-rail">
+        <div id="tabs" class="switcher" role="tablist" aria-label="Workspace">
+          <button id="tab-chatgpt" class="product" role="tab" aria-selected="true" aria-controls="workspace" data-mode="chatgpt">
+            <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>ChatGPT
+          </button>
+          <button id="tab-codex" class="product" role="tab" aria-selected="false" tabindex="-1" aria-controls="workspace" data-mode="codex">
+            <svg class="icon" aria-hidden="true"><use href="#i-codex"/></svg>Codex
+          </button>
+        </div>
+      </div>
+      <div class="topline">
+        <button id="nav-toggle" class="nav-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Hide navigation" title="Hide navigation">
+          <svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg><span class="mobile-nav-text">Close</span>
+        </button>
+        <span class="top-divider" aria-hidden="true"></span>
+        <div id="breadcrumbs" class="breadcrumbs" aria-label="Current location"></div>
+        <button id="pin-action" class="pin-button" hidden></button>
+      </div>
+    </header>
+    <div id="workspace" class="workspace" role="tabpanel" aria-labelledby="tab-chatgpt">
+      <nav id="sidebar" class="sidebar" aria-label="ChatGPT navigation">
+        <div id="nav-scroll" class="nav-scroll"></div>
+        <div class="rail-foot">
+          <div class="appearance" role="group" aria-label="Appearance">
+            <button class="theme-choice" data-theme-choice="light" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg>Light
+            </button>
+            <button class="theme-choice" data-theme-choice="dark" aria-pressed="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>Dark
+            </button>
+          </div>
+        </div>
+      </nav>
+      <main id="main" class="main" aria-label="Conversation">
+        <div id="scroll-pane" class="scroll-pane" tabindex="-1"><div id="content" class="content"></div></div>
+        <div id="composer-area" class="composer-area">
+          <div class="composer-inner">
+            <form id="composer" class="composer">
+              <textarea id="message" rows="1" aria-label="Message ChatGPT" placeholder="Message ChatGPT"></textarea>
+              <button id="send" class="send" type="submit" aria-label="Send message" title="Send message" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
+              </button>
+            </form>
+            <div class="composer-note"><span>Prototype · Simulated replies</span><span class="key-hint">Enter to send</span></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <dialog id="art-dialog" class="preview-dialog" aria-labelledby="art-title">
+    <div class="dialog-head"><h2 id="art-title">Midnight Frequencies · Show card</h2>
+      <button id="close-dialog" class="icon-button" aria-label="Close preview" title="Close preview" autofocus>
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div id="large-art"></div>
+  </dialog>
+  <template id="poster-template">
+    <span class="poster-frame" role="img" aria-label="Midnight Frequencies at Echo Hall, Fridays at 11 PM. A coral vinyl record on midnight-blue paper.">
+      <span class="poster" aria-hidden="true">
+        <span class="record"></span>
+        <span class="poster-type">
+          <span class="poster-kicker">Echo Hall presents</span>
+          <span class="poster-title"><span>Midnight</span><span>Frequencies</span></span>
+          <span class="poster-date">Fridays · 11 PM</span>
+        </span>
+      </span>
+    </span>
+  </template>
+  <div id="announcement" class="sr-only" role="status"></div>
+  <script>
+  (function startPrototype() {
+    "use strict";
+
+    const $ = (selector) => document.querySelector(selector);
+    const icons = (name, extra = "") =>
+      `<svg class="icon ${extra}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+    const escapes = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    const escapeHtml = (value) => String(value).replace(/[&<>"']/g, char => escapes[char]);
+
+    function thread(id, title, prompt, reply, options = {}) {
+      return {
+        id, title, project: options.project, pinned: options.pinned ?? false,
+        messages: [
+          { author: "user", text: prompt },
+          { author: "assistant", text: reply, attachment: options.attachment }
+        ]
+      };
+    }
+
+    const spaces = {
+      chatgpt: {
+        name: "ChatGPT", icon: "chat", projectsOpen: false, view: { type: "chat", id: "midnight" },
+        projects: [
+          { id: "paper-moon", name: "Paper Moon Press", description: "Colophons, cover copy, and print notes for a small poetry press." },
+          { id: "sable", name: "Sable Theatre", description: "Programs, invitations, and rehearsal notes for the winter repertory." },
+          { id: "aster", name: "Aster Archive", description: "Captions and exhibit notes for a collection of glass negatives." }
+        ],
+        chats: [
+          thread("midnight", "Midnight Frequencies",
+            "Can you make a show card for Midnight Frequencies? It’s our Friday listening session at Echo Hall, starting at 11 PM.",
+            "I used a single record groove as the motif. The time and venue sit apart from the title so they’re easy to find at a glance.",
+            { pinned: true, attachment: "poster" }),
+          thread("lantern-menu", "The Lantern Room menu",
+            "Help me name three courses for the Lantern Room’s winter supper.",
+            "Start with ember-roasted squash and sage. Follow with a mushroom hand pie and pickled shallots, then finish with poached pear and burnt honey.",
+            { pinned: true }),
+          thread("colophon", "A colophon for Paper Moon",
+            "Write a short colophon for a book of twelve poems, printed in an edition of eighty.",
+            "Set and printed at Paper Moon Press in an edition of eighty. The twelve poems were folded, gathered, and sewn by hand.",
+            { project: "paper-moon" }),
+          thread("opening-night", "Opening-night invitations",
+            "Give the opening-night invitation a warm, informal first line.",
+            "Come early, find your seat, and listen for the bell. Sable Theatre opens its winter season on Friday.",
+            { project: "sable" }),
+          thread("negatives", "Captions for glass negatives",
+            "How should we caption the street scenes when the photographer is unknown?",
+            "Lead with what the image shows, then give the place and approximate date. For example, “A florist sets out buckets on Mill Street, circa 1910.” Put “Photographer unknown” on the credit line.",
+            { project: "aster" }),
+          thread("quartet", "Naming a brass quartet",
+            "The players want a short name that would look good on a bass drum.",
+            "Try Bell Yard, Brass Finch, or Valve Street. Bell Yard is the easiest to read from the back of a room."),
+          thread("window", "Bookshop window in three colors",
+            "Plan a window for a bookshop with three sheets of colored paper.",
+            "Use the blue sheet as a backdrop, cut a row of rooftops from the red sheet, and fold the yellow into tiny lit windows. Set three books along the skyline."),
+          thread("dot", "Dot",
+            "What did we settle on for the listening session?",
+            "Midnight Frequencies runs on Fridays at 11 PM at Echo Hall. The show card pairs a coral record with cream lettering on midnight blue.")
+        ],
+        suggestions: [
+          { label: "Write a listening-party invite", prompt: "Write a two-line invitation to a listening party.", reply: "Bring a record with a story and we’ll give it a spin. Join us at Echo Hall on Friday at 11 PM for Midnight Frequencies." },
+          { label: "Name a small press", prompt: "Suggest three names for an independent poetry press.", reply: "Folded Leaf Press, Half Title Editions, and Blue Margin Books. Half Title Editions would suit a spare, type-led cover." }
+        ]
+      },
+      codex: {
+        name: "Codex", icon: "codex", projectsOpen: true, view: { type: "chat", id: "timestamps" },
+        collapsedProjects: new Set(),
+        projects: [
+          { id: "cue-sheet", name: "cue-sheet", description: "A cue importer for timing the tracks in a broadcast rundown." },
+          { id: "marquee", name: "marquee-board", description: "A display for show titles and start times above a theatre entrance." },
+          { id: "ink-atlas", name: "ink-atlas", description: "A catalog of print swatches, ink recipes, and spot colors." },
+          { id: "tape-vault", name: "tape-vault", description: "An index of rehearsal tapes, sides, and track lists." },
+          { id: "lantern-queue", name: "lantern-queue", description: "A rehearsal board for grouping light cues by scene." },
+          { id: "folio-index", name: "folio-index", description: "A searchable register of numbered prints and untitled folios." }
+        ],
+        chats: [
+          thread("timestamps", "Parse cue timestamps",
+            "The cue importer reads 02:14 as two seconds. Can you parse minutes and seconds and flag malformed entries?",
+            "Parse both fields before converting to seconds. This returns 134 for 02:14 and null for an invalid cue such as 02:78.",
+            { project: "cue-sheet", attachment: "code" }),
+          thread("long-titles", "Fit long marquee titles",
+            "A long show title pushes the curtain time off the display. How should the row work?",
+            "Reserve the time column first. Give the title the remaining width and allow it to wrap to a second line. Keep the full title in the accessible name.",
+            { project: "marquee" }),
+          thread("swatches", "Normalize swatch names",
+            "Swatches with different capitalization are appearing twice in the catalog.",
+            "Keep the original label for display and derive a lookup key by trimming and lowercasing it. Use that key for duplicate detection when importing swatches.",
+            { project: "ink-atlas" }),
+          thread("track-order", "Order sides and tracks",
+            "Side B sometimes appears before side A. What should the sort key be?",
+            "Sort by the side’s position on the tape, then the numeric track number. Compare the two fields separately so track 10 follows track 9.",
+            { project: "tape-vault" }),
+          thread("scene-cues", "Group cues by scene",
+            "I want all lighting cues for a scene to stay together after a reorder.",
+            "Store scene order separately from cue order. Moving a scene then moves one entry in the scene list, and the cues keep their positions within it.",
+            { project: "lantern-queue" }),
+          thread("untitled", "Handle untitled folios",
+            "Some prints have no title. What should appear in the index?",
+            "Keep the missing title as null in the record. Render “Untitled” with the accession number so each print still has a distinct, searchable label.",
+            { project: "folio-index" }),
+          thread("blank-cues", "Skip blank cue rows",
+            "Blank lines in a cue sheet show up as empty tracks.",
+            "Skip rows whose fields are all blank after trimming. Keep the original line numbers for warnings on the remaining rows.",
+            { project: "cue-sheet" }),
+          thread("matinee", "Preview the matinee row",
+            "Can we preview a matinee before publishing the day’s listings?",
+            "Render the draft in the same row component as a published show. Keep the preview behind the editor’s Preview button.",
+            { project: "marquee" }),
+          thread("compare-inks", "Compare two swatches",
+            "I want to hold two ink samples side by side while browsing.",
+            "Keep the two selected swatch IDs in the comparison tray. Looking up the samples by ID lets the tray survive a filter change.",
+            { project: "ink-atlas" }),
+          thread("side-label", "Label a missing side",
+            "One reel has a side A label and a blank label on the reverse.",
+            "Show the reverse as “Unlabeled side” and keep its position on the reel. An archivist can supply the label later.",
+            { project: "tape-vault" }),
+          thread("blackout", "Move a blackout cue",
+            "How do we move the blackout to the end of a scene?",
+            "Move its cue ID to the final slot in the scene’s ordered list. The cue keeps its original fade time.",
+            { project: "lantern-queue" }),
+          thread("accessions", "Reserve accession numbers",
+            "Two catalogers sometimes pick the same accession number.",
+            "Assign the next accession number when a record is created. Enforce uniqueness in the catalog so simultaneous entries receive distinct numbers.",
+            { project: "folio-index" }),
+          thread("cue-export", "Export the running order",
+            "Which columns should the printed running order include?",
+            "Use start time, title, duration, and operator notes. Export the current cue order so the printed copy matches the rundown.",
+            { project: "cue-sheet" }),
+          thread("late-show", "Dim the late show",
+            "The sign is too bright during evening performances.",
+            "Give the display an evening brightness preset. The preview can show the same lineup at both brightness levels.",
+            { project: "marquee" }),
+          thread("mix-ratio", "Save an ink recipe",
+            "How should I record a mixture of two parts blue to one part silver?",
+            "Store each ink ID with its number of parts. Scale the quantities together when the printer chooses a batch size.",
+            { project: "ink-atlas" }),
+          thread("reel-copies", "Find duplicate reels",
+            "The same rehearsal tape was entered under two shelf labels.",
+            "Group possible matches by recording date, running time, and track list. Show both shelf labels when an archivist reviews the pair.",
+            { project: "tape-vault" }),
+          thread("scene-undo", "Undo a scene edit",
+            "Can the stage manager undo a cue reorder during rehearsal?",
+            "Save the previous cue order when the move finishes. Undo restores that sequence in a single action.",
+            { project: "lantern-queue" }),
+          thread("print-series", "Filter by print series",
+            "How can we find every print from a particular series?",
+            "Give each series a stable ID and filter the folios by that ID. Display the series title above the filtered list.",
+            { project: "folio-index" }),
+          thread("cue-headers", "Read older cue sheets",
+            "Our older sheets use Track where the importer expects Title.",
+            "Map both column headings to the title field, then pass each row through the same parser.",
+            { project: "cue-sheet" })
+        ],
+        suggestions: [
+          { label: "Parse a cue duration", prompt: "Parse a cue duration in minutes and seconds.", reply: "Split the cue into minutes and seconds and reject seconds outside 00–59. Here’s the parser.", attachment: "code" },
+          { label: "Sort a release catalog", prompt: "How should I sort a catalog of record releases?", reply: "Sort by release year, then normalized artist and title. Add the catalog number as a final tie-breaker so pagination stays stable." }
+        ]
+      }
+    };
+
+    const cueSource = [
+      "export function parseCue(input: string): number | null {",
+      "  const match = /^(\\d+):([0-5]\\d)$/.exec(input.trim());",
+      "  if (!match) return null;",
+      "",
+      "  const [, minutes, seconds] = match;",
+      "  return Number(minutes) * 60 + Number(seconds);",
+      "}"
+    ].join("\n");
+    const app = $("#app");
+    const tabs = $("#tabs");
+    const sidebar = $("#sidebar");
+    const nav = $("#nav-scroll");
+    const content = $("#content");
+    const pane = $("#scroll-pane");
+    const input = $("#message");
+    const pinAction = $("#pin-action");
+    const dialog = $("#art-dialog");
+    const narrow = matchMedia("(max-width: 640px)");
+    const themePreference = "chatgpt-codex-prototype.appearance";
+    const poster = $("#poster-template").innerHTML;
+    let mode = "chatgpt";
+    let nextId = 0;
+
+    for (const space of Object.values(spaces)) {
+      space.drafts = new Map();
+      space.scrollPositions = new Map();
+      space.navScroll = 0;
+    }
+
+    function viewKey(view) {
+      return `${view.type}/${view.id ?? ""}`;
+    }
+
+    function navRow(type, item, icon) {
+      const view = spaces[mode].view;
+      const current = view.type === type && view.id === item.id ? ' aria-current="page"' : "";
+      const label = escapeHtml(type === "project" ? item.name : item.title);
+      return `<button class="nav-row" data-view="${type}" data-id="${escapeHtml(item.id)}" title="${label}"${current}>
+        ${icon ? icons(icon) : ""}<span>${label}</span></button>`;
+    }
+
+    function projectChats(project) {
+      // The workspace keeps chats in most-recent-activity order.
+      return spaces[mode].chats.filter(chat => chat.project === project.id);
+    }
+
+    function projectNav(project) {
+      const link = navRow("project", project, "folder");
+      if (mode === "chatgpt") return link;
+
+      const id = escapeHtml(project.id);
+      const name = escapeHtml(project.name);
+      const expanded = !spaces.codex.collapsedProjects.has(project.id);
+      const chats = projectChats(project).slice(0, 3);
+      return `<div class="project-branch">
+        <div class="project-head">${link}
+          <button class="branch-toggle" data-project-toggle="${id}" aria-controls="threads-${id}"
+            aria-expanded="${expanded}" aria-label="Chats in ${name}" title="Toggle chats in ${name}">${icons("chevron", "disclosure")}</button>
+        </div>
+        <div id="threads-${id}" class="project-threads" role="group" aria-label="${name} chats"${expanded ? "" : " hidden"}>
+          ${chats.map(chat => navRow("chat", chat)).join("")}
+        </div></div>`;
+    }
+
+    function renderNavigation(project) {
+      const space = spaces[mode];
+      sidebar.setAttribute("aria-label", `${space.name} navigation`);
+      const pinned = space.chats.filter(chat => chat.pinned);
+      const newChatScope = mode === "codex" ? ` data-id="${escapeHtml((project ?? space.projects[0]).id)}"` : "";
+      const isDot = space.view.type === "chat" && space.view.id === "dot";
+      const dot = mode === "chatgpt" ? `<button class="dot-link" data-view="chat" data-id="dot"${isDot ? ' aria-current="page"' : ""}>
+        ${icons("dot")}Dot</button>` : "";
+      const pins = mode === "chatgpt" ? `<section class="nav-group" aria-labelledby="pinned-heading">
+        <h2 id="pinned-heading" class="group-label">Pinned</h2>
+        <div class="rows">${pinned.map(chat => navRow("chat", chat, "pin")).join("") || '<p class="nav-empty">No pinned chats</p>'}</div>
+      </section>` : "";
+      const recents = mode === "chatgpt" ? `<section class="nav-group" aria-labelledby="recents-heading">
+        <h2 id="recents-heading" class="group-label">Recents</h2>
+        <div class="rows">${space.chats.filter(chat => !chat.pinned && chat.id !== "dot").map(chat => navRow("chat", chat, "chat")).join("") || '<p class="nav-empty">No recent chats</p>'}</div>
+      </section>` : "";
+      nav.innerHTML = `
+        <div class="shortcuts">
+          <button class="new-chat" data-view="new"${newChatScope}>${icons("compose")}New chat</button>${dot}
+        </div>
+        ${pins}
+        <section class="nav-group" aria-label="Projects">
+          <button id="project-toggle" class="section-toggle" aria-expanded="${space.projectsOpen}" aria-controls="project-rows">
+            Projects<span class="count" aria-label="${space.projects.length} projects">${space.projects.length}</span>${icons("chevron", "disclosure")}
+          </button>
+          <div id="project-rows" class="rows"${space.projectsOpen ? "" : " hidden"}>
+            ${space.projects.map(projectNav).join("")}
+          </div>
+        </section>
+        ${recents}`;
+    }
+
+    function codeCard() {
+      const highlighted = escapeHtml(cueSource).replace(/\b(export|function|const|if|return|null|string|number|parseCue|Number)\b/g, word => {
+        const style = word === "parseCue" || word === "Number" ? "name" : "keyword";
+        return `<span class="token-${style}">${word}</span>`;
+      });
+      return `<div class="code-card"><div class="code-head">${icons("codex")}<code>cue.ts</code>
+        <button class="copy-code" data-action="copy-code" aria-label="Copy code">${icons("copy")}<span>Copy</span></button>
+        </div><pre><code>${highlighted}</code></pre></div>`;
+    }
+
+    function messageMarkup(message, name, mark) {
+      if (message.author === "user") {
+        return `<div class="user-message"><span class="sr-only">You</span><div class="user-bubble">${escapeHtml(message.text)}</div></div>`;
+      }
+      let attachment = "";
+      if (message.attachment === "poster") {
+        attachment = `<button class="artwork" data-action="preview" aria-label="Open Midnight Frequencies artwork preview" aria-haspopup="dialog">
+          ${poster}<span class="art-footer">${icons("art")}<span class="art-name">Show card</span>
+          <span class="art-open">Open preview ${icons("expand")}</span></span></button>`;
+      } else if (message.attachment === "code") {
+        attachment = codeCard();
+      }
+      return `<div class="assistant-message"><div class="author"><span class="author-mark">${icons(mark)}</span>${name}</div>
+        <p class="reply-text">${escapeHtml(message.text)}</p>${attachment}</div>`;
+    }
+
+    function projectPage(project) {
+      const chats = projectChats(project);
+      return `<section class="project-view"><div class="view-mark">${icons("folder")}</div><h1>${escapeHtml(project.name)}</h1>
+        <p>${escapeHtml(project.description)}</p>
+        <button class="project-new" data-view="new" data-id="${project.id}">${icons("plus")}New chat in project</button>
+        <h2>Chats</h2><div class="project-chats">${chats.map(chat =>
+          `<button class="project-chat" data-view="chat" data-id="${chat.id}">${icons("chat")}
+          <span class="project-chat-copy"><strong>${escapeHtml(chat.title)}</strong><small>${escapeHtml(chat.messages[0].text)}</small></span>
+          ${icons("chevron")}</button>`).join("")}</div></section>`;
+    }
+
+    function newChatPage(project) {
+      const space = spaces[mode];
+      const title = mode === "codex" ? "What are we building?" : (project ? "New project chat" : "What’s on your mind?");
+      const context = project ? `<p>In ${escapeHtml(project.name)}</p>` : "";
+      const suggestions = project && mode === "chatgpt" ? "" : `<div class="suggestions">${space.suggestions.map((item, index) =>
+        `<button class="suggestion" data-prompt="${index}">${icons(mode === "codex" ? "codex" : "compose")}${escapeHtml(item.label)}</button>`).join("")}</div>`;
+      return `<section class="view-intro"><div class="view-mark">${icons(space.icon)}</div><h1>${title}</h1>${context}${suggestions}</section>`;
+    }
+
+    function syncComposer() {
+      input.style.height = "auto";
+      input.style.height = `${Math.min(116, Math.max(36, input.scrollHeight))}px`;
+      $("#send").disabled = !input.value.trim();
+    }
+
+    function updateNavigationToggle() {
+      const visible = narrow.matches ? app.dataset.mobileList === "open" : app.dataset.rail === "open";
+      const toggle = $("#nav-toggle");
+      const label = visible ? "Hide navigation" : "Show navigation";
+      toggle.setAttribute("aria-expanded", String(visible));
+      toggle.setAttribute("aria-label", label);
+      toggle.title = label;
+      toggle.querySelector("span").textContent = visible ? "Close" : "Chats";
+    }
+
+    function render({ scrollToEnd = false } = {}) {
+      const space = spaces[mode];
+      const view = space.view;
+      const chat = view.type === "chat" ? space.chats.find(item => item.id === view.id) : null;
+      const projectId = chat ? chat.project : view.id;
+      const project = space.projects.find(item => item.id === projectId);
+      const isDot = chat?.id === "dot";
+      const title = chat?.title ?? (view.type === "project" ? project.name : "New chat");
+      let parent = space.name;
+      if (view.type === "project") parent = "Projects";
+      else if (chat?.pinned) parent = "Pinned";
+      else if (project) parent = project.name;
+      else if (chat && !isDot && mode === "chatgpt") parent = "Recents";
+
+      for (const tab of tabs.querySelectorAll("[role=tab]")) {
+        const selected = tab.dataset.mode === mode;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      }
+      $("#workspace").setAttribute("aria-labelledby", `tab-${mode}`);
+      $("#breadcrumbs").innerHTML = `<span class="crumb-parent">${escapeHtml(parent)}</span>
+        <span class="crumb-slash" aria-hidden="true">/</span><span class="crumb-title">${escapeHtml(title)}</span>`;
+      $("#main").setAttribute("aria-label", `${space.name} · ${title}`);
+      const canPin = mode === "chatgpt" && chat && !isDot;
+      pinAction.hidden = !canPin;
+      if (canPin) {
+        pinAction.setAttribute("aria-pressed", String(chat.pinned));
+        pinAction.setAttribute("aria-label", "Pin chat");
+        pinAction.title = chat.pinned ? "Unpin chat" : "Pin chat";
+        pinAction.innerHTML = `${icons("pin")}<span>${chat.pinned ? "Pinned" : "Pin"}</span>`;
+      } else {
+        pinAction.replaceChildren();
+      }
+
+      renderNavigation(project);
+      if (chat) {
+        const name = isDot ? "Dot" : space.name;
+        content.innerHTML = `<h1 class="mobile-title">${escapeHtml(title)}</h1>
+          <div class="conversation">${chat.messages.map(message => messageMarkup(message, name, isDot ? "dot" : space.icon)).join("")}</div>`;
+      } else {
+        content.innerHTML = view.type === "project" ? projectPage(project) : newChatPage(project);
+      }
+      $("#composer-area").hidden = view.type === "project";
+      const recipient = isDot ? "Dot" : space.name;
+      input.placeholder = `Message ${recipient}`;
+      input.setAttribute("aria-label", input.placeholder);
+      input.value = space.drafts.get(viewKey(view)) ?? "";
+      syncComposer();
+      updateNavigationToggle();
+      pane.scrollTop = scrollToEnd ? pane.scrollHeight : (space.scrollPositions.get(viewKey(view)) ?? 0);
+    }
+
+    function rememberPosition() {
+      if (!narrow.matches || app.dataset.mobileList === "closed") {
+        const space = spaces[mode];
+        space.scrollPositions.set(viewKey(space.view), pane.scrollTop);
+      }
+    }
+
+    function selectMode(next) {
+      if (mode === next) return;
+      rememberPosition();
+      spaces[mode].navScroll = nav.scrollTop;
+      mode = next;
+      render();
+      nav.scrollTop = spaces[mode].navScroll;
+    }
+
+    function openView(type, id = null) {
+      rememberPosition();
+      const space = spaces[mode];
+      space.view = { type, id };
+      if (type === "new") space.drafts.delete(viewKey(space.view));
+      if (narrow.matches) app.dataset.mobileList = "closed";
+      render();
+      (type === "new" ? input : pane).focus({ preventScroll: true });
+    }
+
+    function submitMessage() {
+      const text = input.value.trim();
+      if (!text) return;
+      const space = spaces[mode];
+      const { view } = space;
+      const draftKey = viewKey(view);
+      let chat = space.chats.find(item => item.id === view.id && view.type === "chat");
+      if (!chat) {
+        if (view.type !== "new") return;
+        const line = text.split("\n")[0];
+        const title = line.length > 44 ? `${line.slice(0, 43).trimEnd()}…` : line;
+        chat = { id: `demo-${++nextId}`, title, project: view.id, pinned: false, messages: [] };
+      }
+      const suggestion = space.suggestions.find(item => item.prompt === text);
+      const reply = suggestion?.reply ?? (chat.id === "dot"
+        ? "I’ll keep that here in our conversation for this visit."
+        : "This is a simulated reply. Your message stays in this conversation as you move between workspaces.");
+      chat.messages.push({ author: "user", text }, { author: "assistant", text: reply, attachment: suggestion?.attachment });
+      space.chats = [chat, ...space.chats.filter(item => item.id !== chat.id)];
+      space.drafts.delete(draftKey);
+      space.view = { type: "chat", id: chat.id };
+      render({ scrollToEnd: true });
+      input.focus({ preventScroll: true });
+      $("#announcement").textContent = `${chat.id === "dot" ? "Dot" : space.name} replied. ${reply}`;
+    }
+
+    function setTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      for (const button of document.querySelectorAll("[data-theme-choice]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.themeChoice === theme));
+      }
+    }
+
+    async function copyCode(button) {
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(cueSource);
+        copied = true;
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(button.closest(".code-card").querySelector("pre"));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        try { copied = document.execCommand("copy"); } catch { /* Leave the code selected for manual copying. */ }
+        if (copied) selection.removeAllRanges();
+      }
+      button.querySelector("span").textContent = copied ? "Copied" : "Selected";
+      $("#announcement").textContent = copied ? "Code copied." : "Code selected. Use your device’s copy command.";
+    }
+
+    tabs.addEventListener("click", event => {
+      const tab = event.target.closest("[role=tab]");
+      if (tab) selectMode(tab.dataset.mode);
+    });
+    tabs.addEventListener("keydown", event => {
+      const directions = { Home: "chatgpt", End: "codex", ArrowLeft: mode === "chatgpt" ? "codex" : "chatgpt", ArrowRight: mode === "chatgpt" ? "codex" : "chatgpt" };
+      const next = directions[event.key];
+      if (!next) return;
+      event.preventDefault();
+      selectMode(next);
+      $(`#tab-${next}`).focus();
+    });
+    $("#nav-toggle").addEventListener("click", () => {
+      const key = narrow.matches ? "mobileList" : "rail";
+      if (narrow.matches) rememberPosition();
+      app.dataset[key] = app.dataset[key] === "open" ? "closed" : "open";
+      updateNavigationToggle();
+      if (key === "mobileList" && app.dataset[key] === "closed") {
+        syncComposer();
+        pane.scrollTop = spaces[mode].scrollPositions.get(viewKey(spaces[mode].view)) ?? 0;
+      }
+    });
+    narrow.addEventListener("change", () => {
+      updateNavigationToggle();
+      syncComposer();
+    });
+    nav.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.id === "project-toggle") {
+        const space = spaces[mode];
+        space.projectsOpen = !space.projectsOpen;
+        button.setAttribute("aria-expanded", String(space.projectsOpen));
+        $("#project-rows").hidden = !space.projectsOpen;
+      } else if (button.dataset.projectToggle) {
+        const id = button.dataset.projectToggle;
+        const collapsed = spaces.codex.collapsedProjects;
+        const expanded = collapsed.has(id);
+        if (expanded) collapsed.delete(id);
+        else collapsed.add(id);
+        button.setAttribute("aria-expanded", String(expanded));
+        document.getElementById(button.getAttribute("aria-controls")).hidden = !expanded;
+      } else if (button.dataset.view) {
+        openView(button.dataset.view, button.dataset.id);
+      }
+    });
+    for (const button of document.querySelectorAll("[data-theme-choice]")) {
+      button.addEventListener("click", () => {
+        const theme = button.dataset.themeChoice;
+        setTheme(theme);
+        try { localStorage.setItem(themePreference, theme); } catch { /* The selection still applies to this visit. */ }
+      });
+    }
+    pinAction.addEventListener("click", () => {
+      const space = spaces[mode];
+      const chat = space.chats.find(item => item.id === space.view.id);
+      if (mode !== "chatgpt" || !chat || chat.id === "dot") return;
+      rememberPosition();
+      chat.pinned = !chat.pinned;
+      render();
+      $("#announcement").textContent = chat.pinned ? "Chat pinned." : "Chat moved to Recents.";
+    });
+    content.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.dataset.view) openView(button.dataset.view, button.dataset.id);
+      else if (button.dataset.action === "preview") dialog.showModal();
+      else if (button.dataset.action === "copy-code") void copyCode(button);
+      else if (button.dataset.prompt !== undefined) {
+        input.value = spaces[mode].suggestions[Number(button.dataset.prompt)].prompt;
+        input.dispatchEvent(new Event("input"));
+        input.focus();
+      }
+    });
+    $("#close-dialog").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+    });
+    input.addEventListener("input", () => {
+      const space = spaces[mode];
+      space.drafts.set(viewKey(space.view), input.value);
+      syncComposer();
+    });
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        submitMessage();
+      }
+    });
+    $("#composer").addEventListener("submit", event => {
+      event.preventDefault();
+      submitMessage();
+    });
+
+    let initialTheme;
+    try { initialTheme = localStorage.getItem(themePreference); } catch { /* Storage can be disabled for local files. */ }
+    setTheme(initialTheme === "light" ? "light" : "dark");
+    $("#large-art").innerHTML = poster;
+    render();
+  })();
+  </script>
+</body>
+</html>
