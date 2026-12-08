@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An introduction to TypeScript types, from primitives, arrays, and functions to mapped types and recursive types, using examples from a toy workshop.">
+  <title>Intro to TypeScript types</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap site-nav">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Learn TypeScript</span>
+      </nav>
+      <a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">TypeScript Handbook <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main>
+    <header class="intro wrap">
+      <h1>Intro to <span>TypeScript types</span></h1>
+      <p>Learn to describe values, check function calls, and build new types from existing ones using examples from a toy repair workshop.</p>
+    </header>
+
+    <nav class="chapter-nav" aria-label="Lesson chapters">
+      <div class="wrap">
+        <a href="#basics">Primitives</a>
+        <a href="#objects">Objects</a>
+        <a href="#collections">Collections</a>
+        <a href="#functions">Functions</a>
+        <a href="#unions">Unions</a>
+        <a href="#mapped-types">The toy shelf</a>
+        <a href="#recursive-types">Recursive types</a>
+        <a href="#composing-types">Composing types</a>
+        <a href="#reference">Type reference</a>
+      </div>
+    </nav>
+
+    <div class="wrap">
+      <section class="chapter" id="basics" aria-labelledby="primitive-heading">
+        <header class="section-intro">
+          <h2 id="primitive-heading">Primitive types</h2>
+          <p>A type describes the values a variable, property, or parameter can hold. TypeScript checks these descriptions as it compiles your code. Start with JavaScript’s seven primitive types.</p>
+        </header>
+
+        <div class="type-table primitive-table">
+          <table>
+            <caption class="sr-only">JavaScript primitive types</caption>
+            <thead>
+              <tr><th scope="col">Type</th><th scope="col">Example</th><th scope="col">What it describes</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row"><code>string</code></th><td><code>"tune-up"</code></td><td>Text.</td></tr>
+              <tr><th scope="row"><code>number</code></th><td><code>12.50</code></td><td>Integers and decimal numbers.</td></tr>
+              <tr><th scope="row"><code>boolean</code></th><td><code>true</code></td><td>Exactly <code>true</code> or <code>false</code>.</td></tr>
+              <tr><th scope="row"><code>bigint</code></th><td><code>42n</code></td><td>Exact integers, including values beyond the safe integer range of <code>number</code>.</td></tr>
+              <tr><th scope="row"><code>symbol</code></th><td><code>Symbol()</code></td><td>A unique value that can serve as a property key.</td></tr>
+              <tr><th scope="row"><code>null</code></th><td><code>null</code></td><td>An explicit absence, such as a workshop with no current job.</td></tr>
+              <tr><th scope="row"><code>undefined</code></th><td><code>undefined</code></td><td>A missing value, such as an omitted optional property.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="outcomes">
+          <section class="result" aria-labelledby="inference-heading">
+            <h3 id="inference-heading">Annotations, inference, and literals</h3>
+            <pre tabindex="0" aria-labelledby="inference-heading"><code id="primitive-example">let fee = 12;                 // number
+let paid: boolean = false;     // boolean
+const service = "tune-up";     // "tune-up"</code></pre>
+            <p><code>: boolean</code> is an explicit <strong>type annotation</strong>. TypeScript <strong>infers</strong> <code>number</code> for the reassignable <code>fee</code> and the exact <strong>literal type</strong> <code>"tune-up"</code> for the constant <code>service</code>.</p>
+          </section>
+          <section class="result" aria-labelledby="missing-heading">
+            <h3 id="missing-heading">Missing values</h3>
+            <pre tabindex="0" aria-labelledby="missing-heading"><code id="nullish-example">let nextJobId: string | null = null;
+let repairNote: string | undefined;
+const noteText = repairNote ?? "No note";</code></pre>
+            <p>With <strong>strict null checking</strong>, include <code>null</code> or <code>undefined</code> in a union when the value can be missing. The <strong>nullish coalescing operator</strong> <code>??</code> supplies a fallback for either one.</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="chapter" id="objects" aria-labelledby="objects-heading">
+        <header class="section-intro">
+          <h2 id="objects-heading">Object shapes</h2>
+          <p>An object type describes which properties a value must have and what each one holds. A repair job has an ID, a status, and an optional note.</p>
+        </header>
+        <div class="lesson">
+          <figure class="source">
+            <figcaption class="source-toolbar"><span class="file-name">A repair job</span></figcaption>
+            <pre class="snippet" tabindex="0" aria-label="Repair job type and value"><code id="basics-example"><span class="keyword">type</span> <span class="type-name">RepairJob</span> = {
+  <span class="keyword">readonly</span> <span class="property">id</span>: <span class="type-name">string</span>;
+  <span class="property">status</span>: <span class="literal">"queued"</span> | <span class="literal">"complete"</span>;
+  <span class="property">note</span>?: <span class="type-name">string</span>;
+};
+
+<span class="keyword">const</span> <span class="property">activeJob</span>: <span class="type-name">RepairJob</span> = {
+  <span class="property">id</span>: <span class="literal">"R-7"</span>,
+  <span class="property">status</span>: <span class="literal">"queued"</span>,
+};</code></pre>
+          </figure>
+          <dl class="feature-list">
+            <div>
+              <dt>Type alias and object type</dt>
+              <dd><code>type RepairJob = { … }</code> names a shape. Its property signatures describe fields, including <code>id</code> with the primitive type <code>string</code>.</dd>
+            </div>
+            <div>
+              <dt>Literal types and union <code>|</code></dt>
+              <dd>Each quoted type accepts one exact string. The union lets <code>status</code> be either <code>"queued"</code> or <code>"complete"</code>.</dd>
+            </div>
+            <div>
+              <dt>Optional and readonly modifiers</dt>
+              <dd><code>note?</code> lets you omit the field. A required property typed <code>string | undefined</code> still needs a key. <code>readonly id</code> prevents reassignment through this type after initialization.</dd>
+            </div>
+            <div>
+              <dt>Structural typing</dt>
+              <dd><code>: RepairJob</code> asks the checker to verify the object literal’s shape. Any compatible value can be used where a <code>RepairJob</code> is expected.</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="outcomes">
+          <section class="result" aria-labelledby="interface-heading">
+            <h3 id="interface-heading">Interfaces and extension</h3>
+            <pre tabindex="0" aria-labelledby="interface-heading"><code id="interface-example">interface Workbench {
+  id: string;
+}
+
+interface EquippedBench extends Workbench {
+  toolCount: number;
+}
+
+class Bench implements Workbench {
+  id = "B-1";
+}</code></pre>
+            <p>An <strong>interface</strong> names an object shape. <code>extends</code> adds to it, and <code>implements</code> checks a class against it. A <code>type</code> alias can also name a primitive, a union, or a computed type.</p>
+          </section>
+          <section class="result" aria-labelledby="extra-fields-heading">
+            <h3 id="extra-fields-heading">Extra properties and object literals</h3>
+            <pre tabindex="0" aria-labelledby="extra-fields-heading"><code id="extra-fields-example">const scheduledJob = { ...activeJob, bench: 3 };
+const jobToPrint: RepairJob = scheduledJob;</code></pre>
+            <p>The existing value fits <code>RepairJob</code> because its required fields match. TypeScript applies an <strong>excess property check</strong> to a fresh object literal assigned directly to <code>RepairJob</code>. Writing <code>bench</code> there would be an error.</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="chapter" id="collections" aria-labelledby="collections-heading">
+        <header class="section-intro">
+          <h2 id="collections-heading">Arrays, tuples, and dictionaries</h2>
+          <p>Choose a collection type based on what you know about its elements, positions, or keys.</p>
+        </header>
+        <div class="reference-grid">
+          <section class="result" aria-labelledby="array-heading">
+            <h3 id="array-heading">Array types</h3>
+            <pre tabindex="0" aria-labelledby="array-heading"><code id="array-example">const wheelSizes: number[] = [25, 30];
+const repairQueue: Array&lt;RepairJob&gt; = [activeJob];</code></pre>
+            <p><code>T[]</code> and <code>Array&lt;T&gt;</code> both describe a list of elements of type <code>T</code>. An array can be empty.</p>
+          </section>
+          <section class="result" aria-labelledby="readonly-array-heading">
+            <h3 id="readonly-array-heading">Readonly arrays</h3>
+            <pre tabindex="0" aria-labelledby="readonly-array-heading"><code id="readonly-array-example">const queueView: readonly RepairJob[] = repairQueue;</code></pre>
+            <p><code>readonly T[]</code> and <code>ReadonlyArray&lt;T&gt;</code> let you read elements and prevent array mutations through that reference. The original <code>repairQueue</code> can still be changed.</p>
+          </section>
+          <section class="result" aria-labelledby="tuple-heading">
+            <h3 id="tuple-heading">Tuple types</h3>
+            <pre tabindex="0" aria-labelledby="tuple-heading"><code id="tuple-example">type ShelfLocation = [aisle: string, shelf: number];
+const locationOfParts: ShelfLocation = ["A", 2];</code></pre>
+            <p>A tuple describes the expected number of entries and the type at each position. <code>aisle</code> and <code>shelf</code> are labels for those positions.</p>
+          </section>
+          <section class="result" aria-labelledby="dictionary-heading">
+            <h3 id="dictionary-heading">Index signatures</h3>
+            <pre tabindex="0" aria-labelledby="dictionary-heading"><code id="dictionary-example">type PartCounts = { [part: string]: number };
+const spareParts: PartCounts = { wheels: 8 };</code></pre>
+            <p>A string <strong>index signature</strong> describes the values at arbitrary string keys. A missing key yields <code>undefined</code> at runtime. With <code>noUncheckedIndexedAccess</code>, TypeScript includes that possibility when you read an undeclared key or index into an array.</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="chapter" id="functions" aria-labelledby="functions-heading">
+        <header class="section-intro">
+          <h2 id="functions-heading">Function types</h2>
+          <p>A function type describes the arguments a caller may pass and the result it gets back. The same syntax helps describe a callback.</p>
+        </header>
+        <div class="lesson">
+          <figure class="source">
+            <figcaption class="source-toolbar"><span class="file-name">A repair estimate and a callback</span></figcaption>
+            <pre class="snippet" tabindex="0" aria-label="Function declarations and callback types"><code id="function-example"><span class="keyword">function</span> estimateRepair(
+  partCount: <span class="type-name">number</span>, rush = <span class="literal">false</span>,
+): <span class="type-name">number</span> {
+  <span class="keyword">return</span> partCount * <span class="literal">5</span> + (rush ? <span class="literal">10</span> : <span class="literal">0</span>);
+}
+
+<span class="keyword">type</span> <span class="type-name">JobFormatter</span> = (job: <span class="type-name">RepairJob</span>) =&gt; <span class="type-name">string</span>;
+<span class="keyword">const</span> formatJob: <span class="type-name">JobFormatter</span> = job =&gt; job.id;
+
+<span class="keyword">type</span> <span class="type-name">JobHandler</span> = (job: <span class="type-name">RepairJob</span>) =&gt; <span class="type-name">void</span>;</code></pre>
+          </figure>
+          <dl class="feature-list">
+            <div>
+              <dt>Parameter and return type annotations</dt>
+              <dd><code>partCount: number</code> checks the argument. <code>: number</code> after the parameter list checks the returned value. TypeScript can often infer return types from the body.</dd>
+            </div>
+            <div>
+              <dt>Optional, default, and rest parameters</dt>
+              <dd><code>note?: string</code> permits omission. <code>rush = false</code> provides a default and infers <code>boolean</code>. A rest parameter such as <code>...counts: number[]</code> collects the remaining arguments.</dd>
+            </div>
+            <div>
+              <dt>Function type and contextual typing</dt>
+              <dd><code>JobFormatter</code> describes a function that takes a <code>RepairJob</code> and returns a <code>string</code>. It supplies the type of <code>job</code> in the assigned arrow function.</dd>
+            </div>
+            <div>
+              <dt><code>void</code> return type</dt>
+              <dd>A caller of <code>JobHandler</code> uses it for its effect and ignores its return value.</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="outcomes">
+          <section class="result" aria-labelledby="generic-functions-heading">
+            <h3 id="generic-functions-heading">Generic functions</h3>
+            <pre tabindex="0" aria-labelledby="generic-functions-heading"><code id="generic-function-example">function first&lt;T&gt;(items: readonly T[]): T | undefined {
+  return items[0];
+}
+
+const nextRepair = first(repairQueue);</code></pre>
+            <p>The <strong>type parameter</strong> <code>T</code> links the element type you pass to the return type. Here TypeScript infers <code>RepairJob</code> for <code>T</code>, so <code>nextRepair</code> is <code>RepairJob | undefined</code>.</p>
+          </section>
+          <section class="result" aria-labelledby="promise-heading">
+            <h3 id="promise-heading">Async return types</h3>
+            <pre tabindex="0" aria-labelledby="promise-heading"><code id="promise-example">async function findJob(
+  id: string,
+): Promise&lt;RepairJob | undefined&gt; {
+  return id === activeJob.id ? activeJob : undefined;
+}</code></pre>
+            <p>An async function returns a <code>Promise&lt;T&gt;</code>. Awaiting <code>findJob("R-7")</code> yields a <code>RepairJob | undefined</code> on fulfillment.</p>
+          </section>
+        </div>
+
+        <details class="disclosure">
+          <summary>Describe different calls with overloads</summary>
+          <p><strong>Overload signatures</strong> describe the call shapes a caller can use. Here a single part name gives a string, and an array of names gives a string array. Both signatures share one implementation.</p>
+          <pre tabindex="0" aria-label="Overloads for one part name or a list of names"><code id="overload-example">function partLabel(name: string): string;
+function partLabel(names: readonly string[]): string[];
+function partLabel(input: string | readonly string[]): string | string[] {
+  if (typeof input === "string") return "Part " + input;
+  return input.map(name =&gt; "Part " + name);
+}</code></pre>
+        </details>
+      </section>
+
+      <section class="chapter" id="unions" aria-labelledby="union-heading">
+        <header class="section-intro">
+          <h2 id="union-heading">Unions and narrowing</h2>
+          <p>A union <code>A | B</code> accepts values from either type. A runtime check can tell TypeScript which values are still possible on a given path.</p>
+        </header>
+        <div class="reference-grid">
+          <section class="result" aria-labelledby="type-guard-heading">
+            <h3 id="type-guard-heading">Type guards and control flow</h3>
+            <pre tabindex="0" aria-labelledby="type-guard-heading"><code id="narrowing-example">function jobStatus(job: RepairJob | null): string {
+  if (job === null) return "No job";
+  return job.status;
+}</code></pre>
+            <p><code>job === null</code> is a <strong>type guard</strong>. After the early return, TypeScript narrows <code>job</code> to <code>RepairJob</code>. Other guards include <code>typeof</code>, <code>in</code>, and <code>instanceof</code>. For a simple read on a nullable job, <strong>optional chaining</strong> with <code>job?.status</code> yields <code>undefined</code> when the job is missing.</p>
+          </section>
+          <section class="result" aria-labelledby="predicate-heading">
+            <h3 id="predicate-heading">Type predicates and <code>unknown</code></h3>
+            <pre tabindex="0" aria-labelledby="predicate-heading"><code id="predicate-example">function isText(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+const incoming: unknown[] = ["wheel", 4, null];
+const partNames = incoming.filter(isText); // string[]</code></pre>
+            <p><code>unknown</code> represents a value you still need to check. The <strong>type predicate</strong> <code>value is string</code> tells the checker what the runtime test proves when it succeeds.</p>
+          </section>
+        </div>
+
+        <div class="lesson worked-example">
+          <figure class="source">
+            <figcaption class="source-toolbar"><span class="file-name">Repair states</span></figcaption>
+            <pre class="snippet" tabindex="0" aria-label="Discriminated union and exhaustive switch"><code id="discriminated-union-example"><span class="keyword">type</span> <span class="type-name">RepairState</span> =
+  | { kind: <span class="literal">"queued"</span>; position: <span class="type-name">number</span> }
+  | { kind: <span class="literal">"complete"</span>; repairedAt: <span class="type-name">string</span> };
+
+<span class="keyword">function</span> describeRepair(state: <span class="type-name">RepairState</span>): <span class="type-name">string</span> {
+  <span class="keyword">switch</span> (state.kind) {
+    <span class="keyword">case</span> <span class="literal">"queued"</span>:
+      <span class="keyword">return</span> <span class="literal">"Queue position "</span> + state.position;
+    <span class="keyword">case</span> <span class="literal">"complete"</span>:
+      <span class="keyword">return</span> <span class="literal">"Done on "</span> + state.repairedAt;
+  }
+  <span class="keyword">const</span> unhandled: <span class="type-name">never</span> = state;
+  <span class="keyword">throw new</span> Error(<span class="literal">"Unexpected state: "</span> + String(unhandled));
+}</code></pre>
+          </figure>
+          <dl class="feature-list">
+            <div>
+              <dt>Discriminated union</dt>
+              <dd>Each shape has the same <strong>discriminant</strong> property, <code>kind</code>, with a different literal type. Checking it gives access to the fields of that specific shape.</dd>
+            </div>
+            <div>
+              <dt>Exhaustiveness check with <code>never</code></dt>
+              <dd>After both cases return, there are zero possible values for <code>state</code>, so its type is <code>never</code>. Adding a new kind requires another case for the assignment to keep passing.</dd>
+            </div>
+          </dl>
+        </div>
+        <details class="disclosure">
+          <summary>Combine requirements with an intersection</summary>
+          <p>An <strong>intersection</strong> <code>A &amp; B</code> requires a value to satisfy both types. This job needs all the properties of <code>RepairJob</code> plus a workbench.</p>
+          <pre tabindex="0" aria-label="Intersection of a repair job and a workbench assignment"><code id="intersection-example">type AssignedJob = RepairJob &amp; { bench: Workbench };
+const assignedJob: AssignedJob = {
+  ...activeJob,
+  bench: { id: "B-3" },
+};</code></pre>
+          <p>When two types require the same property, its value must satisfy both requirements. A property required to be both <code>string</code> and <code>number</code> has type <code>never</code>.</p>
+        </details>
+      </section>
+
+      <section class="chapter" id="mapped-types" aria-labelledby="shelf-heading">
+        <header class="section-intro">
+          <h2 id="shelf-heading">Build the toy shelf</h2>
+          <p><code>ToyByKind</code> gives each key a single toy type. <code>ToyShelf</code> derives the same keys with an array of the corresponding toy at each one.</p>
+        </header>
+        <div class="lesson">
+          <figure class="source">
+            <figcaption class="source-toolbar">
+              <span class="file-name">toy-shelf.ts</span>
+              <button class="copy-button" data-copy="example" type="button" hidden>Copy code</button>
+              <span class="sr-only" role="status"></span>
+            </figcaption>
+            <pre class="source-scroll" tabindex="0" aria-label="Toy shelf source code"><code id="example"><span class="line" data-part="1"><span class="keyword">class</span> <span class="type-name">ToyCar</span> {</span>
+<span class="line" data-part="1">  <span class="property">wheels</span> = <span class="literal">4</span>;</span>
+<span class="line" data-part="1">}</span>
+<span class="line"></span>
+<span class="line" data-part="1"><span class="keyword">class</span> <span class="type-name">ToyRobot</span> {</span>
+<span class="line" data-part="1">  <span class="property">batteries</span> = <span class="literal">2</span>;</span>
+<span class="line" data-part="1">}</span>
+<span class="line"></span>
+<span class="line" data-part="2"><span class="keyword">type</span> <span class="type-name">ToyByKind</span> = {</span>
+<span class="line" data-part="2">  <span class="property">cars</span>: <span class="type-name">ToyCar</span>;</span>
+<span class="line" data-part="2">  <span class="property">robots</span>: <span class="type-name">ToyRobot</span>;</span>
+<span class="line" data-part="2">};</span>
+<span class="line"></span>
+<span class="line" data-part="3"><span class="keyword">type</span> <span class="type-name">ToyShelf</span> = {</span>
+<span class="line" data-part="3">  [<span class="type-parameter">K</span> <span class="keyword">in keyof</span> <span class="type-name">ToyByKind</span>]: <span class="type-name">ToyByKind</span>[<span class="type-parameter">K</span>][];</span>
+<span class="line" data-part="3">};</span>
+<span class="line"></span>
+<span class="line" data-part="4"><span class="keyword">const</span> <span class="property">shelf</span>: <span class="type-name">ToyShelf</span> = {</span>
+<span class="line" data-part="4">  <span class="property">cars</span>: [<span class="keyword">new</span> <span class="type-name">ToyCar</span>()],</span>
+<span class="line" data-part="4">  <span class="property">robots</span>: [<span class="keyword">new</span> <span class="type-name">ToyRobot</span>()],</span>
+<span class="line" data-part="4">};</span></code></pre>
+          </figure>
+
+          <div class="features">
+            <h3>Language features</h3>
+            <p>Open a section to highlight the relevant lines.</p>
+
+            <details name="shelf-features" data-part="1">
+              <summary><span class="line-range" aria-label="Lines 1 through 7">1–7</span> <span>Class declarations</span></summary>
+              <dl>
+                <div>
+                  <dt>Class declaration <code>class ToyCar</code></dt>
+                  <dd>The name refers to a constructor value in <code>new ToyCar()</code> and an instance type in <code>cars: ToyCar</code>.</dd>
+                </div>
+                <div>
+                  <dt>Public instance field and initializer</dt>
+                  <dd><code>wheels = 4</code> creates a field on each instance. TypeScript infers <code>number</code> from the numeric literal initializer.</dd>
+                </div>
+              </dl>
+            </details>
+
+            <details name="shelf-features" data-part="2">
+              <summary><span class="line-range" aria-label="Lines 9 through 12">9–12</span> <span>Type alias and object type</span></summary>
+              <dl>
+                <div>
+                  <dt>Type alias <code>type ToyByKind</code></dt>
+                  <dd>Names an object type whose braces contain two required <strong>property signatures</strong>, <code>cars: ToyCar</code> and <code>robots: ToyRobot</code>.</dd>
+                </div>
+              </dl>
+            </details>
+
+            <details name="shelf-features" data-part="3" open>
+              <summary><span class="line-range" aria-label="Lines 14 through 16">14–16</span> <span>Mapped type and key lookup</span></summary>
+              <dl>
+                <div>
+                  <dt><code>keyof</code> type operator</dt>
+                  <dd><code>keyof ToyByKind</code> gives the key union <code>"cars" | "robots"</code>.</dd>
+                </div>
+                <div>
+                  <dt>Mapped type <code>[K in …]</code></dt>
+                  <dd>Creates a property for each member of the key union. The mapped type parameter <code>K</code> stands for one key at a time.</dd>
+                </div>
+                <div>
+                  <dt>Indexed access type <code>ToyByKind[K]</code></dt>
+                  <dd>Looks up that key’s property type. The final <code>[]</code> makes an <strong>array type</strong> with that element type.</dd>
+                </div>
+              </dl>
+            </details>
+
+            <details name="shelf-features" data-part="4">
+              <summary><span class="line-range" aria-label="Lines 18 through 21">18–21</span> <span>Type annotation and runtime values</span></summary>
+              <dl>
+                <div>
+                  <dt><code>const</code> declaration and type annotation</dt>
+                  <dd><code>const shelf: ToyShelf</code> declares a binding and checks its assigned value against the computed type.</dd>
+                </div>
+                <div>
+                  <dt>Object literal, array literal, and <code>new</code> expression</dt>
+                  <dd>The braces create a shelf object, each set of brackets creates an array, and <code>new ToyCar()</code> calls a constructor.</dd>
+                </div>
+              </dl>
+            </details>
+          </div>
+        </div>
+
+        <fieldset class="trace" id="trace">
+          <legend>Trace one shelf key</legend>
+          <input class="sr-only" type="radio" name="toy-key" id="trace-cars" value="cars" checked>
+          <label for="trace-cars"><code>"cars"</code></label>
+          <input class="sr-only" type="radio" name="toy-key" id="trace-robots" value="robots">
+          <label for="trace-robots"><code>"robots"</code></label>
+
+          <div class="trace-results">
+            <ol class="trace-steps" data-case="cars" role="list" aria-label="Mapping the cars key">
+              <li><strong>Mapped type parameter</strong><span><code>K</code> is <code>"cars"</code></span></li>
+              <li><strong>Indexed access type</strong><span><code>ToyByKind["cars"]</code> gives <code>ToyCar</code></span></li>
+              <li><strong>Array type</strong><code>ToyCar[]</code></li>
+              <li><strong>Property signature</strong><code>cars: ToyCar[]</code></li>
+            </ol>
+            <ol class="trace-steps" data-case="robots" role="list" aria-label="Mapping the robots key">
+              <li><strong>Mapped type parameter</strong><span><code>K</code> is <code>"robots"</code></span></li>
+              <li><strong>Indexed access type</strong><span><code>ToyByKind["robots"]</code> gives <code>ToyRobot</code></span></li>
+              <li><strong>Array type</strong><code>ToyRobot[]</code></li>
+              <li><strong>Property signature</strong><code>robots: ToyRobot[]</code></li>
+            </ol>
+          </div>
+        </fieldset>
+
+        <div class="outcomes">
+          <section class="result" aria-labelledby="expanded-shelf-heading">
+            <h3 id="expanded-shelf-heading">Expanded shelf</h3>
+            <pre tabindex="0" aria-labelledby="expanded-shelf-heading"><code id="expanded-shelf">type ExpandedShelf = {
+  cars: ToyCar[];
+  robots: ToyRobot[];
+};</code></pre>
+          </section>
+          <section class="result" aria-labelledby="structural-heading">
+            <h3 id="structural-heading">Structural typing</h3>
+            <pre tabindex="0" aria-labelledby="structural-heading"><code id="structural-example">shelf.cars.push({ wheels: 6 });
+// Type error: ToyRobot has no wheels field.
+shelf.cars.push(new ToyRobot());</code></pre>
+            <p>TypeScript checks the value’s shape. A plain object with <code>wheels: number</code> fits this <code>ToyCar</code> type.</p>
+          </section>
+        </div>
+        <details class="disclosure">
+          <summary>Try a generic type with one condition</summary>
+          <p><code>ElementOf&lt;T&gt;</code> takes a type as its input. When <code>T</code> fits the array pattern, <code>infer Item</code> names the element type and the true branch returns it. The false branch returns <code>never</code>, the type with no possible values.</p>
+          <pre tabindex="0" aria-label="A generic conditional type and two concrete inputs"><code id="conditional-primer">type ElementOf&lt;T&gt; =
+  T extends readonly (infer Item)[] ? Item : never;
+
+type ShelfToy = ElementOf&lt;ToyShelf["cars"]&gt;; // ToyCar
+type NoElement = ElementOf&lt;RepairJob&gt;;      // never</code></pre>
+        </details>
+      </section>
+
+      <section class="chapter" id="recursive-types" aria-labelledby="recursive-heading">
+        <header class="section-intro">
+          <h2 id="recursive-heading">Expand a recursive type</h2>
+          <p>Workshop inspections store photo IDs. The display needs full photo objects, including in nested repair notes. <code>WithPhotos&lt;T, PhotoData&gt;</code> describes the resulting shape.</p>
+        </header>
+
+        <details class="disclosure inputs">
+          <summary>Show the inspection input types</summary>
+          <pre tabindex="0" aria-label="Photo, repair note, and inspection input types"><code id="inspection-input">type Photo = {
+  url: string;
+  caption: string;
+};
+
+type RepairNote = {
+  text: string;
+  coverPhoto: string;
+};
+
+type Inspection = {
+  photos: string[];
+  beforePhotos?: readonly string[];
+  coverPhoto: string | null;
+  notes: readonly RepairNote[];
+};</code></pre>
+        </details>
+
+        <div class="lesson">
+          <figure class="source">
+            <figcaption class="source-toolbar">
+              <span class="file-name">with-photos.ts</span>
+              <button class="copy-button" data-copy="recursive-example" type="button" hidden>Copy code</button>
+              <span class="sr-only" role="status"></span>
+            </figcaption>
+            <pre class="source-scroll" tabindex="0" aria-label="Recursive WithPhotos type"><code id="recursive-example"><span class="line" data-part="1"><span class="keyword">export type</span> <span class="type-name">WithPhotos</span>&lt;T, PhotoData&gt; =</span>
+<span class="line" data-part="1">  <span class="type-parameter">T</span> <span class="keyword">extends readonly</span> (<span class="keyword">infer</span> <span class="type-parameter">Item</span>)[]</span>
+<span class="line" data-part="1">    ? <span class="type-name">WithPhotos</span>&lt;<span class="type-parameter">Item</span>, PhotoData&gt;[]</span>
+<span class="line" data-part="2">    : <span class="type-parameter">T</span> <span class="keyword">extends object</span></span>
+<span class="line" data-part="2">      ? {</span>
+<span class="line" data-part="2">          [<span class="type-parameter">K</span> <span class="keyword">in keyof</span> T]:</span>
+<span class="line" data-part="2">            <span class="type-parameter">K</span> <span class="keyword">extends</span> <span class="literal">"photos"</span> | <span class="literal">"beforePhotos"</span></span>
+<span class="line" data-part="2">              ? <span class="type-parameter">PhotoData</span>[]</span>
+<span class="line" data-part="2">              : <span class="type-parameter">K</span> <span class="keyword">extends</span> <span class="literal">"coverPhoto"</span></span>
+<span class="line" data-part="2">                ? <span class="type-parameter">PhotoData</span> | <span class="type-name">Extract</span>&lt;T[K], null&gt;</span>
+<span class="line" data-part="2">                : <span class="type-name">WithPhotos</span>&lt;T[K], PhotoData&gt;;</span>
+<span class="line" data-part="3">        } &amp; (<span class="literal">"photos"</span> <span class="keyword">extends keyof</span> T</span>
+<span class="line" data-part="3">          ? <span class="keyword">object</span></span>
+<span class="line" data-part="3">          : { <span class="property">photos</span>?: <span class="type-parameter">PhotoData</span>[] })</span>
+<span class="line" data-part="4">      : <span class="type-parameter">T</span>;</span>
+<span class="line"></span>
+<span class="line" data-part="4"><span class="keyword">type</span> <span class="type-name">PhotoInspection</span> =</span>
+<span class="line" data-part="4">  <span class="type-name">WithPhotos</span>&lt;<span class="type-name">Inspection</span>, <span class="type-name">Photo</span>&gt;;</span></code></pre>
+          </figure>
+
+          <div class="features">
+            <h3>Language features</h3>
+            <p>Read the branches in order. Arrays also satisfy <code>object</code>, so the array test comes first.</p>
+            <details name="photo-features" data-part="1" open>
+              <summary><span class="line-range" aria-label="Lines 1 through 3">1–3</span> <span>Generics, conditionals, and <code>infer</code></span></summary>
+              <dl>
+                <div>
+                  <dt>Generic type alias <code>WithPhotos&lt;T, PhotoData&gt;</code></dt>
+                  <dd><code>T</code> and <code>PhotoData</code> are type parameters. <code>export type</code> makes the alias available to other modules as a type.</dd>
+                </div>
+                <div>
+                  <dt>Conditional type <code>A extends B ? X : Y</code></dt>
+                  <dd>Chooses <code>X</code> when <code>A</code> is assignable to <code>B</code>. An array, mutable or readonly, matches the first test.</dd>
+                </div>
+                <div>
+                  <dt><code>infer</code> and recursive type reference</dt>
+                  <dd><code>infer Item</code> captures the array element type. The true branch applies <code>WithPhotos</code> to that element type and wraps the result in an array.</dd>
+                </div>
+              </dl>
+            </details>
+            <details name="photo-features" data-part="2">
+              <summary><span class="line-range" aria-label="Lines 4 through 11">4–11</span> <span>Mapped type and property tests</span></summary>
+              <dl>
+                <div>
+                  <dt>Object test and mapped type</dt>
+                  <dd><code>T extends object</code> chooses the object branch. <code>[K in keyof T]</code> rebuilds each declared property, preserving its optional and readonly modifiers.</dd>
+                </div>
+                <div>
+                  <dt>Conditional type on a key</dt>
+                  <dd>The two plural keys get <code>PhotoData[]</code>. The singular key gets <code>PhotoData</code> plus any <code>null</code> member of its original type. Other keys recurse on <code>T[K]</code>.</dd>
+                </div>
+                <div>
+                  <dt>Utility type <code>Extract&lt;T[K], null&gt;</code></dt>
+                  <dd>Keeps union members assignable to <code>null</code>. It yields <code>null</code> for <code>string | null</code> and <code>never</code> for <code>string</code>. A union with <code>never</code> simplifies to its other members.</dd>
+                </div>
+              </dl>
+            </details>
+            <details name="photo-features" data-part="3">
+              <summary><span class="line-range" aria-label="Lines 12 through 14">12–14</span> <span>Intersection and key membership</span></summary>
+              <dl>
+                <div>
+                  <dt>Key membership test <code>"photos" extends keyof T</code></dt>
+                  <dd>Checks whether the input type declares the key. An optional <code>photos</code> property counts.</dd>
+                </div>
+                <div>
+                  <dt>Intersection <code>&amp;</code></dt>
+                  <dd>The object already satisfies <code>object</code>, so that branch adds zero properties. The other branch adds the optional <code>photos?: PhotoData[]</code> property.</dd>
+                </div>
+              </dl>
+            </details>
+            <details name="photo-features" data-part="4">
+              <summary><span class="line-range" aria-label="Lines 15 through 18">15–18</span> <span>Base case and type arguments</span></summary>
+              <dl>
+                <div>
+                  <dt>Base case <code>: T</code></dt>
+                  <dd>Returns the original type for primitive values such as <code>string</code>. That branch of the recursion stops here.</dd>
+                </div>
+                <div>
+                  <dt>Type arguments <code>&lt;Inspection, Photo&gt;</code></dt>
+                  <dd>Substitutes <code>Inspection</code> for <code>T</code> and <code>Photo</code> for <code>PhotoData</code> to compute <code>PhotoInspection</code>.</dd>
+                </div>
+              </dl>
+            </details>
+          </div>
+        </div>
+
+        <fieldset class="trace">
+          <legend>Trace a field through <code>WithPhotos</code></legend>
+          <input class="sr-only" type="radio" name="photo-field" id="trace-cover" value="cover" checked>
+          <label for="trace-cover"><code>coverPhoto</code></label>
+          <input class="sr-only" type="radio" name="photo-field" id="trace-before" value="before">
+          <label for="trace-before"><code>beforePhotos</code></label>
+          <input class="sr-only" type="radio" name="photo-field" id="trace-notes" value="notes">
+          <label for="trace-notes"><code>notes</code></label>
+
+          <div class="trace-results">
+            <ol class="trace-steps" data-case="cover" role="list" aria-label="Tracing coverPhoto">
+              <li><strong>Input property type</strong><code>string | null</code></li>
+              <li><strong>Key condition</strong><span><code>K extends "coverPhoto"</code> matches.</span></li>
+              <li><strong>Extract</strong><span><code>Extract&lt;string | null, null&gt;</code> gives <code>null</code>.</span></li>
+              <li><strong>Resulting property</strong><code>coverPhoto: Photo | null</code></li>
+            </ol>
+            <ol class="trace-steps" data-case="before" role="list" aria-label="Tracing beforePhotos">
+              <li><strong>Input declaration</strong><code>beforePhotos?: readonly string[]</code></li>
+              <li><strong>Key condition</strong><span><code>"beforePhotos"</code> matches the plural-key union.</span></li>
+              <li><strong>Mapped property</strong><span>Uses <code>Photo[]</code> directly and keeps the property’s <code>?</code> modifier.</span></li>
+              <li><strong>Resulting property</strong><code>beforePhotos?: Photo[]</code></li>
+            </ol>
+            <ol class="trace-steps" data-case="notes" role="list" aria-label="Tracing notes">
+              <li><strong>Indexed access</strong><span><code>Inspection["notes"]</code> is <code>readonly RepairNote[]</code>.</span></li>
+              <li><strong>Array inference</strong><span><code>Item</code> is <code>RepairNote</code>. Recurse into that object.</span></li>
+              <li><strong>Nested object</strong><span><code>text</code> reaches the base case. <code>coverPhoto</code> becomes <code>Photo</code>, and the intersection adds <code>photos?</code>.</span></li>
+              <li><strong>Resulting property</strong><code>notes: ExpandedNote[]</code></li>
+            </ol>
+          </div>
+        </fieldset>
+
+        <div class="outcomes">
+          <section class="result" aria-labelledby="expanded-inspection-heading">
+            <h3 id="expanded-inspection-heading">Expanded inspection</h3>
+            <pre tabindex="0" aria-labelledby="expanded-inspection-heading"><code id="expanded-inspection">type ExpandedNote = {
+  text: string;
+  coverPhoto: Photo;
+  photos?: Photo[];
+};
+
+type ExpandedInspection = {
+  photos: Photo[];
+  beforePhotos?: Photo[];
+  coverPhoto: Photo | null;
+  notes: ExpandedNote[];
+};</code></pre>
+          </section>
+          <section class="result" aria-labelledby="recursion-notes-heading">
+            <h3 id="recursion-notes-heading">What to watch for</h3>
+            <dl class="feature-list">
+              <div>
+                <dt>Distributive conditional type</dt>
+                <dd>The check uses the bare type parameter <code>T</code>. Given <code>A | B</code>, it evaluates each member and unions the results.</dd>
+              </div>
+              <div>
+                <dt>Readonly arrays and tuples</dt>
+                <dd>The array branch returns mutable <code>[]</code>. A tuple matches that branch too, and the result is an array of its transformed element types.</dd>
+              </div>
+              <div>
+                <dt>Type checking and runtime conversion</dt>
+                <dd>This type is designed for data objects and arrays. Your JavaScript still has to resolve the photo IDs and build the display objects.</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+        <p class="connection"><strong>In your code</strong> <code>WithEvidence</code> uses <code>Evidence</code> where this example uses <code>PhotoData</code>. Read <code>photos</code> and <code>beforePhotos</code> as <code>sources</code> and <code>calls</code>, and <code>coverPhoto</code> as <code>source</code>.</p>
+      </section>
+
+      <section class="chapter" id="composing-types" aria-labelledby="compose-heading">
+        <header class="section-intro">
+          <h2 id="compose-heading">Compose the workshop view</h2>
+          <p>The display needs a card for every toy, the stored workshop fields, and a full repair job in place of the stored job ID. An indexed view adds the workshop layout and inventory.</p>
+        </header>
+
+        <details class="disclosure inputs">
+          <summary>Show the record and display type definitions</summary>
+          <pre tabindex="0" aria-label="Workshop record and display type definitions"><code id="workshop-input">type WorkshopRecord = {
+  name: string;
+  job: string;
+};
+
+type DisplayToy&lt;T&gt; = {
+  toy: T;
+  inspection: PhotoInspection | null;
+};
+
+type BinLayout = { shelves: string[] };
+type PartsInventory = {
+  spareWheels: number;
+  spareBatteries: number;
+};</code></pre>
+        </details>
+
+        <div class="lesson">
+          <figure class="source">
+            <figcaption class="source-toolbar">
+              <span class="file-name">workshop-view.ts</span>
+              <button class="copy-button" data-copy="compose-example" type="button" hidden>Copy code</button>
+              <span class="sr-only" role="status"></span>
+            </figcaption>
+            <pre class="source-scroll" tabindex="0" aria-label="Workshop view source code"><code id="compose-example"><span class="line" data-part="1"><span class="keyword">export type</span> <span class="type-name">WorkshopView</span> = {</span>
+<span class="line" data-part="1">  [<span class="type-parameter">K</span> <span class="keyword">in keyof</span> <span class="type-name">ToyShelf</span>]:</span>
+<span class="line" data-part="1">    <span class="type-name">DisplayToy</span>&lt;<span class="type-name">ToyShelf</span>[K][number]&gt;[];</span>
+<span class="line" data-part="2">} &amp; <span class="type-name">Omit</span>&lt;<span class="type-name">WorkshopRecord</span>, <span class="literal">"job"</span>&gt; &amp; {</span>
+<span class="line" data-part="2">  <span class="property">job</span>: <span class="type-name">RepairJob</span> | <span class="literal">null</span>;</span>
+<span class="line" data-part="2">  <span class="property">description</span>: <span class="type-name">string</span>;</span>
+<span class="line" data-part="3">  <span class="property">stats</span>?: <span class="type-name">Record</span>&lt;</span>
+<span class="line" data-part="3">    <span class="keyword">keyof</span> <span class="type-name">ToyShelf</span> | <span class="literal">"parts"</span> | <span class="literal">"benches"</span>, <span class="type-name">number</span></span>
+<span class="line" data-part="3">  &gt;;</span>
+<span class="line" data-part="3">};</span>
+<span class="line"></span>
+<span class="line" data-part="4"><span class="keyword">export type</span> <span class="type-name">IndexedWorkshopView</span> = <span class="type-name">WorkshopView</span> &amp; {</span>
+<span class="line" data-part="4">  <span class="property">layout</span>: <span class="type-name">BinLayout</span>;</span>
+<span class="line" data-part="4">  <span class="property">inventory</span>: <span class="type-name">PartsInventory</span>;</span>
+<span class="line" data-part="4">};</span></code></pre>
+          </figure>
+
+          <div class="features">
+            <h3>Language features</h3>
+            <p>Read each part joined by <code>&amp;</code> as another requirement on the same object.</p>
+            <details name="view-features" data-part="1" open>
+              <summary><span class="line-range" aria-label="Lines 1 through 3">1–3</span> <span>Two lookups and a generic wrapper</span></summary>
+              <dl>
+                <div>
+                  <dt>Mapped type and chained indexed access</dt>
+                  <dd><code>ToyShelf[K]</code> looks up the array. Adding <code>[number]</code> gives its element type. For <code>"cars"</code>, that’s <code>ToyCar[]</code> followed by <code>ToyCar</code>.</dd>
+                </div>
+                <div>
+                  <dt>Generic type argument and array type</dt>
+                  <dd><code>DisplayToy&lt;ToyCar&gt;</code> gives one display object. The outer <code>[]</code> makes the property a list of those objects.</dd>
+                </div>
+              </dl>
+            </details>
+            <details name="view-features" data-part="2">
+              <summary><span class="line-range" aria-label="Lines 4 through 6">4–6</span> <span>Intersection and <code>Omit</code></span></summary>
+              <dl>
+                <div>
+                  <dt>Utility type <code>Omit&lt;WorkshopRecord, "job"&gt;</code></dt>
+                  <dd>Selects all the record properties except <code>job</code>. Here it gives <code>{ name: string }</code>.</dd>
+                </div>
+                <div>
+                  <dt>Intersection <code>&amp;</code> and nullable union</dt>
+                  <dd>Overlapping properties must satisfy both types. Omitting the stored <code>job: string</code> first lets you add <code>job: RepairJob | null</code> as the new requirement.</dd>
+                </div>
+              </dl>
+            </details>
+            <details name="view-features" data-part="3">
+              <summary><span class="line-range" aria-label="Lines 7 through 10">7–10</span> <span>Optional property and <code>Record</code></span></summary>
+              <dl>
+                <div>
+                  <dt>Utility type <code>Record&lt;Keys, Value&gt;</code></dt>
+                  <dd>Creates a required property of type <code>Value</code> for every key. The union here gives <code>"cars" | "robots" | "parts" | "benches"</code>.</dd>
+                </div>
+                <div>
+                  <dt>Optional property modifier <code>?</code></dt>
+                  <dd>You can leave out <code>stats</code>. If you supply a stats object, all four numeric counts are required.</dd>
+                </div>
+              </dl>
+            </details>
+            <details name="view-features" data-part="4">
+              <summary><span class="line-range" aria-label="Lines 12 through 15">12–15</span> <span>Extend the shape with an intersection</span></summary>
+              <dl>
+                <div>
+                  <dt>Intersection of object types</dt>
+                  <dd><code>IndexedWorkshopView</code> satisfies every rule of <code>WorkshopView</code> plus two required properties, <code>layout</code> and <code>inventory</code>.</dd>
+                </div>
+              </dl>
+            </details>
+          </div>
+        </div>
+
+        <div class="outcomes">
+          <section class="result" aria-labelledby="expanded-view-heading">
+            <h3 id="expanded-view-heading">Expanded workshop view</h3>
+            <pre tabindex="0" aria-labelledby="expanded-view-heading"><code id="expanded-view">type ExpandedWorkshopView = {
+  cars: DisplayToy&lt;ToyCar&gt;[];
+  robots: DisplayToy&lt;ToyRobot&gt;[];
+  name: string;
+  job: RepairJob | null;
+  description: string;
+  stats?: {
+    cars: number;
+    robots: number;
+    parts: number;
+    benches: number;
+  };
+};</code></pre>
+          </section>
+          <section class="result" aria-labelledby="read-view-heading">
+            <h3 id="read-view-heading">Read one entry all the way through</h3>
+            <ol class="equations">
+              <li><code>ToyShelf["cars"]</code><span>gives <code>ToyCar[]</code></span></li>
+              <li><code>ToyShelf["cars"][number]</code><span>gives <code>ToyCar</code></span></li>
+              <li><code>DisplayToy&lt;ToyCar&gt;</code><span>wraps it in a display object</span></li>
+              <li><code>cars: DisplayToy&lt;ToyCar&gt;[]</code><span>makes that object the element type</span></li>
+            </ol>
+            <p><code>[number]</code> reads an <em>element type</em>. A runtime lookup such as <code>shelf.cars[0]</code> can yield <code>undefined</code> if the array is empty.</p>
+          </section>
+        </div>
+        <p class="connection"><strong>In your code</strong> <code>AnalysisCollections</code> supplies the arrays like <code>ToyShelf</code>, <code>PresentedAnalysis&lt;T&gt;</code> wraps each element like <code>DisplayToy&lt;T&gt;</code>, and <code>ProjectRecord</code> supplies the stored fields like <code>WorkshopRecord</code>. <code>IndexedProjectView</code> adds fields to <code>ProjectView</code> in the same way.</p>
+      </section>
+
+      <section class="chapter" id="reference" aria-labelledby="reference-heading">
+        <header class="section-intro">
+          <h2 id="reference-heading">Type reference</h2>
+          <p>Use these distinctions when you read a new type or decide how to describe your own data.</p>
+        </header>
+        <div class="reference-grid">
+          <section class="result">
+            <h3>Lookups in either direction</h3>
+            <dl class="feature-list">
+              <div><dt>Type query <code>typeof value</code></dt><dd>Gets the compiler’s type for a value. <code>typeof shelf</code> gives <code>ToyShelf</code> in a type expression.</dd></div>
+              <div><dt>Key operator <code>keyof T</code></dt><dd>Gets the union of permitted property keys of a type. For a union of object types, it gives the keys shared by all the members.</dd></div>
+              <div><dt>Indexed access <code>T[K]</code></dt><dd>Gets the type at a key. A union of keys gives a union of their types.</dd></div>
+            </dl>
+          </section>
+          <section class="result">
+            <h3>Choose how much to check</h3>
+            <dl class="feature-list">
+              <div><dt><code>unknown</code>, <code>any</code>, and <code>never</code></dt><dd><code>unknown</code> accepts any value and requires narrowing before you use it. <code>any</code> bypasses many checks. <code>never</code> has no possible values.</dd></div>
+              <div><dt>Type assertions <code>value as T</code> and <code>value!</code></dt><dd><code>as T</code> tells the checker to treat a value as <code>T</code>. A non-null assertion <code>!</code> tells it to assume the value is present. Use runtime checks to validate data from JSON or an API.</dd></div>
+              <div><dt>Type erasure and <code>import type</code></dt><dd>Aliases, interfaces, and annotations are erased when TypeScript emits JavaScript. Use <code>import type</code> and <code>export type</code> to share type names across files.</dd></div>
+            </dl>
+          </section>
+          <section class="result">
+            <h3>Keep precise literal types</h3>
+            <pre tabindex="0" aria-label="Const assertion and satisfies expression"><code id="satisfies-example">const counts = {
+  cars: 2,
+  robots: 1,
+} as const satisfies Record&lt;keyof ToyShelf, number&gt;;</code></pre>
+            <p>The <strong>const assertion</strong> keeps the numbers literal and the fields readonly in the type. <strong><code>satisfies</code></strong> checks the record shape while keeping that precision.</p>
+          </section>
+          <section class="result">
+            <h3>Constrain a generic parameter</h3>
+            <pre tabindex="0" aria-label="Generic key constraint and return type"><code id="constraint-example">function read&lt;T, K extends keyof T&gt;(
+  value: T, key: K,
+): T[K] {
+  return value[key];
+}
+
+const cars = read(shelf, "cars"); // ToyCar[]</code></pre>
+            <p><code>K extends keyof T</code> is a <strong>generic constraint</strong>. It restricts the key argument to keys of the object type, so the return type can depend on the exact key passed in.</p>
+          </section>
+          <section class="result" aria-labelledby="enum-heading">
+            <h3 id="enum-heading">Enums</h3>
+            <pre tabindex="0" aria-labelledby="enum-heading"><code id="enum-example">enum RepairPriority {
+  Routine = "routine",
+  Urgent = "urgent",
+}
+
+const priority: RepairPriority = RepairPriority.Urgent;</code></pre>
+            <p>A string <strong>enum</strong> names a set of values. <code>RepairPriority</code> is a type and also a runtime object whose members you can reference.</p>
+          </section>
+          <section class="result" aria-labelledby="template-heading">
+            <h3 id="template-heading">Template literal types</h3>
+            <pre tabindex="0" aria-labelledby="template-heading"><code id="template-example">type WorkshopEvent = `${keyof ToyShelf}:added`;
+const eventName: WorkshopEvent = "cars:added";</code></pre>
+            <p>The <strong>template literal type</strong> inserts each shelf key into the string pattern. The result is <code>"cars:added" | "robots:added"</code>.</p>
+          </section>
+        </div>
+
+        <section class="worked-example" aria-labelledby="utilities-heading">
+          <h3 id="utilities-heading">Common utility types</h3>
+          <div class="type-table">
+            <table>
+              <caption class="sr-only">Common built-in TypeScript utility types</caption>
+              <thead>
+                <tr><th scope="col">Utility</th><th scope="col">What it does</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><code>Pick&lt;T, K&gt;</code></th><td>Keeps selected properties. <code>Pick&lt;RepairJob, "id"&gt;</code> keeps just the ID.</td></tr>
+                <tr><th scope="row"><code>Omit&lt;T, K&gt;</code></th><td>Leaves out selected properties. <code>Omit&lt;RepairJob, "note"&gt;</code> keeps the ID and status.</td></tr>
+                <tr><th scope="row"><code>Partial&lt;T&gt;</code></th><td>Makes all properties optional. <code>Partial&lt;RepairJob&gt;</code> can describe an update with only the fields to change.</td></tr>
+                <tr><th scope="row"><code>Required&lt;T&gt;</code></th><td>Makes all properties required. <code>Required&lt;RepairJob&gt;</code> requires a note as well.</td></tr>
+                <tr><th scope="row"><code>Readonly&lt;T&gt;</code></th><td>Makes top-level properties readonly. For an object with a mutable array property, its elements can still be edited.</td></tr>
+                <tr><th scope="row"><code>Record&lt;K, V&gt;</code></th><td>Creates properties of type <code>V</code> for the keys <code>K</code>. <code>Record&lt;keyof ToyShelf, number&gt;</code> requires a count for both toy kinds.</td></tr>
+                <tr><th scope="row"><code>Extract&lt;T, U&gt;</code> and <code>Exclude&lt;T, U&gt;</code></th><td>Filter a union’s members by assignability to <code>U</code>. <code>Extract</code> keeps matches. <code>Exclude</code> removes matches.</td></tr>
+                <tr><th scope="row"><code>NonNullable&lt;T&gt;</code></th><td>Removes <code>null</code> and <code>undefined</code>. <code>NonNullable&lt;RepairJob | null&gt;</code> gives <code>RepairJob</code>.</td></tr>
+                <tr><th scope="row"><code>Parameters&lt;F&gt;</code> and <code>ReturnType&lt;F&gt;</code></th><td>Get a function’s parameter tuple and return type. <code>Parameters&lt;typeof findJob&gt;</code> gives <code>[id: string]</code>.</td></tr>
+                <tr><th scope="row"><code>Awaited&lt;T&gt;</code></th><td>Gets the type you would get from awaiting a value. <code>Awaited&lt;ReturnType&lt;typeof findJob&gt;&gt;</code> gives <code>RepairJob | undefined</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="knowledge-check">
+          <h3>Check your reading</h3>
+          <details class="disclosure">
+            <summary>What type does a required <code>coverPhoto: string</code> become?</summary>
+            <p><code>coverPhoto: Photo</code>. <code>Extract&lt;string, null&gt;</code> yields <code>never</code>, so <code>Photo | never</code> reduces to <code>Photo</code>. You can see this in <code>ExpandedNote</code>.</p>
+          </details>
+          <details class="disclosure">
+            <summary>Can the view have <code>stats: { cars: 2 }</code>?</summary>
+            <p>The record also requires <code>robots</code>, <code>parts</code>, and <code>benches</code>. To allow a stats object with some counts, use <code>Partial&lt;Record&lt;Keys, number&gt;&gt;</code> with the same key union.</p>
+          </details>
+        </div>
+      </section>
+
+      <footer class="lesson-footer">
+        <nav aria-label="TypeScript Handbook topics">
+          <span>TypeScript Handbook</span>
+          <a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">Everyday types</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/2/objects.html">Object types</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">Functions</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html">Narrowing</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/2/generics.html">Generics</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/2/mapped-types.html">Mapped types</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/2/conditional-types.html">Conditional types</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/utility-types.html">Utility types</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/enums.html">Enums</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html">Template literal types</a>
+          <a href="https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html#the-satisfies-operator">Satisfies</a>
+        </nav>
+      </footer>
+    </div>
+  </main>
+
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) {
+      const example = document.getElementById(button.dataset.copy);
+      const status = button.parentElement.querySelector("[role=status]");
+
+      button.hidden = false;
+      button.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(example.textContent);
+          button.textContent = "Copied";
+          status.textContent = "Code copied to clipboard.";
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(example);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          button.textContent = "Press Ctrl+C or ⌘C";
+          status.textContent = "Code selected. Use your keyboard to copy it.";
+        }
+      });
+    }
+  </script>
+</body>
+</html>
