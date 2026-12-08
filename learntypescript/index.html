@@ -5,6 +5,51 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="An introduction to TypeScript types, from primitives, arrays, and functions to mapped types and recursive types, using examples from a toy workshop.">
   <title>Intro to TypeScript types</title>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const storageKey = "learntypescript-theme";
+      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+      let preference;
+
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved === "light" || saved === "dark") preference = saved;
+      } catch {
+        // The switch also works when storage is unavailable.
+      }
+
+      function applyTheme() {
+        root.dataset.theme = preference ?? (systemTheme.matches ? "dark" : "light");
+      }
+
+      applyTheme();
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const toggle = document.querySelector("#theme-toggle");
+
+        function updateSwitch() {
+          applyTheme();
+          toggle.setAttribute("aria-checked", root.dataset.theme === "dark");
+        }
+
+        toggle.addEventListener("click", () => {
+          preference = root.dataset.theme === "dark" ? "light" : "dark";
+          updateSwitch();
+
+          try {
+            localStorage.setItem(storageKey, preference);
+          } catch {
+            // Keep the current choice for this page.
+          }
+        });
+
+        systemTheme.addEventListener("change", updateSwitch);
+        updateSwitch();
+        toggle.hidden = false;
+      });
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,7 +60,12 @@
         <span aria-hidden="true">/</span>
         <span aria-current="page">Learn TypeScript</span>
       </nav>
-      <a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">TypeScript Handbook <span aria-hidden="true">↗</span></a>
+      <div class="site-actions">
+        <a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">TypeScript Handbook <span aria-hidden="true">↗</span></a>
+        <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-checked="false" hidden>
+          Dark mode <span class="theme-track" aria-hidden="true"></span>
+        </button>
+      </div>
     </div>
   </header>
 
