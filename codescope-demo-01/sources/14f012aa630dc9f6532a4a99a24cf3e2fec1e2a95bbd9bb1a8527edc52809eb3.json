@@ -1,0 +1,1 @@
+{"content":"import { fileURLToPath } from 'node:url';\n\n// Compiled server modules run one directory below the repository root.\nexport const REPOSITORY_DIRECTORY = new URL('../../', import.meta.url);\nexport const DEFAULT_DATA_DIRECTORY = fileURLToPath(new URL('.codescope', REPOSITORY_DIRECTORY));\n"}

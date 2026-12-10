@@ -1,44 +1,38 @@
-import { ANALYSIS_TYPES } from '../analysis-types.js';
+import { ANALYSIS_TYPES, } from '../analysis-types.js';
 import { renderIcon } from '../ui/icons.js';
-
-// Offer a prompt for a scoped result or a direct run for a project-wide inventory.
+// Align each type's creation, discovery, or rerun action beside its name.
 function renderAnalysisChoice(kind, type, count, busy) {
-  const action = type.field
-    ? /* HTML */ `data-new-analysis="${kind}"
-        aria-haspopup="dialog"
-        aria-controls="new-analysis-dialog"`
-    : /* HTML */ `data-analysis-action="run"
-        data-analysis-kind="${kind}"`;
-
-  return /* HTML */ `
+    const rerun = Boolean(count && type.rerunTitle);
+    const actionLabel = rerun ? `Rerun ${type.savedName}` : type.title;
+    const buttonText = rerun ? 'Rerun' : type.shortAction || 'New';
+    return /* HTML */ `
     <li class="analysis-choice">
       <span class="analysis-list-icon">${renderIcon(type.icon)}</span>
-      <div>
-        <h3>${type.label}</h3>
-        <p>${type.description}</p>
-      </div>
+      <h3>${type.label}</h3>
       <button
         type="button"
         class="button primary"
-        ${action}
+        data-new-analysis="${kind}"
+        aria-label="${actionLabel}"
+        aria-describedby="choice-description-${kind}"
+        ${type.field || rerun ? 'aria-haspopup="dialog" aria-controls="new-analysis-dialog"' : ''}
         ${busy ? 'disabled' : ''}
       >
-        ${count && type.rerunTitle ? type.rerunTitle : type.title}
+        ${buttonText}
       </button>
+      <p id="choice-description-${kind}">${type.description}</p>
     </li>
   `;
 }
-
 // List every available analysis, including types that already have saved results.
 export function renderNewAnalysisView(counts, busy) {
-  return /* HTML */ `
+    return /* HTML */ `
     <article class="analysis-catalog" aria-labelledby="analysis-catalog-title">
-      <h2 id="analysis-catalog-title">New Analysis</h2>
-      <ul class="analysis-list">
-        ${Object.entries(ANALYSIS_TYPES).map(
-          // Keep choices in tab order regardless of how many results are saved.
-          ([kind, type]) => renderAnalysisChoice(kind, type, counts[kind], busy),
-        ).join('')}
+      <h2 id="analysis-catalog-title">Add Analysis</h2>
+      <ul class="analysis-choice-list">
+        ${Object.keys(ANALYSIS_TYPES).map(
+    // Keep creation choices in their configured order.
+    (kind) => renderAnalysisChoice(kind, ANALYSIS_TYPES[kind], counts[kind], busy)).join('')}
       </ul>
     </article>
   `;

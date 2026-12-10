@@ -39,7 +39,7 @@
     <link rel="stylesheet" href="./theme.css">
     <link rel="stylesheet" href="./styles.css">
     <link rel="stylesheet" href="./presentation.css">
-    <script src="./app.js?v=4033c4d073f35df8" type="module"></script>
+    <script src="./app.js?v=fdd8627d89c83d4d" type="module"></script>
   </head>
   <body>
     <header class="topbar">
@@ -112,7 +112,7 @@
           </div>
           <details id="project-actions" class="project-actions actions-dropdown" hidden>
             <summary
-              class="project-actions-trigger"
+              class="overflow-trigger"
               aria-label="Project actions"
               title="Project actions"
             >
@@ -178,51 +178,56 @@
       </div>
       <nav class="tabs" aria-label="Project views" hidden>
         <a href="#/new-analysis" id="tab-new-analysis" class="button">
-          <span class="project-add-mark" aria-hidden="true">+</span> New Analysis
+          <span class="project-add-mark" aria-hidden="true">+</span> Add Analysis
         </a>
-        <a href="#/code-scan" id="tab-code-scan"><span data-icon="scan"></span>Code Scan</a>
-        <a href="#/areas" id="tab-areas">
-          <span data-icon="areas"></span>Areas<span class="count" id="areas-count">0</span>
-        </a>
-        <a href="#/presentations" id="tab-presentations">
-          <span data-icon="presentation"></span>Presentation
-          <span class="count" id="presentations-count">0</span>
-        </a>
-        <a href="#/nouns" id="tab-nouns">
-          <span data-icon="nouns"></span>Nouns<span class="count" id="nouns-count">0</span>
-        </a>
-        <a href="#/sequences" id="tab-sequences">
-          <span data-icon="sequences"></span>Sequences
-          <span class="count" id="sequences-count">0</span>
-        </a>
-        <a href="#/architecture" id="tab-architecture">
-          <span data-icon="architecture"></span>Architecture
-          <span class="count" id="architecture-count">0</span>
-        </a>
-        <a href="#/endpoints" id="tab-endpoints">
-          <span data-icon="endpoints"></span>Endpoints
-        </a>
-        <a href="#/flows" id="tab-flows">
-          <span data-icon="flow"></span>Code flows<span class="count" id="flow-count">0</span>
-        </a>
-        <a href="#/directories" id="tab-directories">
-          <span data-icon="folder"></span>Directories
-        </a>
-        <a href="#/all" id="tab-all">
-          <span data-icon="all"></span>All analyses
-          <span class="count" id="all-count">0</span>
-        </a>
-        <details id="tab-overflow" class="actions-dropdown" hidden>
-          <summary aria-controls="tab-overflow-menu">More <span data-icon="down"></span></summary>
-          <div id="tab-overflow-menu"></div>
+        <details id="saved-analyses" class="actions-dropdown">
+          <summary aria-controls="saved-analyses-menu">
+            Saved <span class="count" id="saved-analyses-count">0</span>
+            <span data-icon="down"></span>
+          </summary>
+          <div id="saved-analyses-menu">
+            <input
+              type="search"
+              id="saved-analyses-search"
+              aria-label="Search saved analysis types"
+              aria-controls="saved-analyses-results"
+              aria-autocomplete="list"
+              placeholder="Search types…"
+              autocomplete="off"
+            />
+            <div
+              id="saved-analyses-results"
+              role="listbox"
+              aria-label="Saved analysis types"
+              hidden
+            ></div>
+            <p id="saved-analyses-empty" role="status" hidden>No saved analyses yet</p>
+          </div>
         </details>
       </nav>
       <div id="job-panel" aria-live="polite"></div><div id="notice" role="status" aria-live="polite"></div>
-      <section id="view"><div class="loading"><span class="loading-dot"></span>Loading demo…</div></section>
+      <div id="scan-panel"></div>
+      <section id="view">
+        <div class="loading"><span class="loading-dot"></span>Loading demo…</div>
+      </section>
     </main>
     <div id="ask-widget">
       <section id="ask-panel" role="dialog" aria-labelledby="ask-title" hidden>
-        <header class="ask-heading"><div><span class="eyebrow">ASK</span><h2 id="ask-title">About this view</h2></div><button type="button" id="ask-new" class="button">New chat</button><button type="button" id="ask-close" class="icon-button" aria-label="Close Ask">×</button></header>
+        <header class="ask-heading">
+          <div>
+            <span class="eyebrow">ASK</span>
+            <h2 id="ask-title">About this view</h2>
+          </div>
+          <button type="button" id="ask-new" class="button">New chat</button>
+          <button
+            type="button"
+            id="ask-close"
+            class="icon-button"
+            data-icon="minus"
+            aria-label="Minimize chat"
+            title="Minimize chat"
+          ></button>
+        </header>
         <p id="ask-context" class="ask-context"></p>
         <div id="ask-messages" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
         <form id="ask-form">
@@ -231,7 +236,32 @@
           <div class="ask-form-footer"><span>Uses this view and project source</span><button type="button" id="ask-stop" class="button" hidden>Stop</button><button type="submit" id="ask-send" class="button primary" disabled>Send question ↑</button></div>
         </form>
       </section>
-      <button type="button" id="ask-launcher" aria-label="Ask about this view" aria-controls="ask-panel" aria-expanded="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H4l1.5-4A8 8 0 1 1 20 11.5Z"/><path d="M8 10h8M8 14h5"/></svg><span>Ask</span></button>
+      <button
+        type="button"
+        id="ask-launcher"
+        aria-label="Ask about this view"
+        aria-controls="ask-panel"
+        aria-expanded="false"
+        disabled
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          aria-hidden="true"
+        >
+          <path d="M20 11.5a8 8 0 0 1-8 8H4l1.5-4A8 8 0 1 1 20 11.5Z"/>
+          <path d="M8 10h8M8 14h5"/>
+        </svg>
+        <span>Ask</span>
+        <span
+          id="ask-launcher-activity"
+          class="loading-dot"
+          aria-hidden="true"
+          hidden
+        ></span>
+      </button>
     </div>
     <dialog
       id="demo-notice-dialog"
@@ -277,7 +307,7 @@
         <fieldset data-assistant class="assistant-field">
           <legend>AI assistant</legend>
           <div class="assistant-setting-row">
-            <div class="assistant-options" hidden>
+            <div class="assistant-options segmented-options" hidden>
               <label>
                 <input type="radio" name="settings-assistant" value="codex">
                 <span>Codex</span>
@@ -285,6 +315,10 @@
               <label>
                 <input type="radio" name="settings-assistant" value="claude">
                 <span>Claude Code</span>
+              </label>
+              <label>
+                <input type="radio" name="settings-assistant" value="antigravity">
+                <span>Antigravity</span>
               </label>
             </div>
             <p data-assistant-status role="status"></p>
@@ -300,6 +334,34 @@
             ></button>
           </div>
         </fieldset>
+        <section class="notification-settings" aria-labelledby="notification-settings-title">
+          <h3 class="settings-heading" id="notification-settings-title">Desktop notifications</h3>
+          <label class="notification-choice">
+            <input
+              type="checkbox"
+              id="analysis-notifications-enabled"
+              aria-describedby="analysis-notification-description"
+            >
+            <span>Notify me when an analysis finishes</span>
+          </label>
+          <div class="notification-details">
+            <p class="settings-description" id="analysis-notification-description">
+              Leave a CodeScope tab open while you work in another tab or app.
+            </p>
+            <div class="notification-actions">
+              <button class="button" id="send-test-notification" type="button" disabled>
+                Send test notification
+              </button>
+              <a
+                href="#notification-help-dialog"
+                id="open-notification-help"
+                aria-haspopup="dialog"
+                aria-controls="notification-help-dialog"
+              >Notification help</a>
+            </div>
+            <p class="settings-status" id="analysis-notification-status" role="status"></p>
+          </div>
+        </section>
         <h3 class="settings-heading">Data folder</h3>
         <p class="settings-description">CodeScope stores saved analyses and job history here.</p>
         <div id="settings-storage" hidden>
@@ -307,12 +369,73 @@
             <code id="settings-data-directory"></code>
             <button class="button" id="copy-data-directory" type="button">Copy path</button>
           </div>
+          <dl class="settings-usage">
+            <div>
+              <dt>Total</dt>
+              <dd id="settings-total-size"></dd>
+            </div>
+            <div id="settings-project-storage" hidden>
+              <dt>This project</dt>
+              <dd id="settings-project-size"></dd>
+            </div>
+          </dl>
           <p class="settings-note">
             Each project’s saved analysis JSON is in
             <code>projects/&lt;project-id&gt;/understanding.json</code> inside this folder.
           </p>
         </div>
         <p class="settings-status" id="settings-status" role="status"></p>
+      </div>
+    </dialog>
+    <dialog id="notification-help-dialog" aria-labelledby="notification-help-title">
+      <form class="source-heading" method="dialog">
+        <h2 id="notification-help-title">Desktop notification help</h2>
+        <button
+          class="icon-button settings-close"
+          aria-label="Close notification help"
+          autofocus
+        >×</button>
+      </form>
+      <div class="node-dialog-body notification-help">
+        <section>
+          <h3 class="settings-heading">Allow CodeScope in your browser</h3>
+          <p>
+            Check <strong>Notify me when an analysis finishes</strong> in CodeScope and choose
+            <strong>Allow</strong> when your browser asks. If you previously blocked notifications,
+            allow them in your browser’s site permissions for this CodeScope address. In Chrome,
+            open <strong>View site information</strong> beside the address bar and turn on
+            <strong>Notifications</strong>.
+          </p>
+        </section>
+        <section>
+          <h3 class="settings-heading">Show banners on your desktop</h3>
+          <ul>
+            <li>
+              <strong>macOS.</strong> Open <strong>System Settings → Notifications</strong>,
+              select your browser, and turn on <strong>Allow notifications</strong>.
+              Enable <strong>Desktop</strong> under Alert Style, or choose <strong>Banners</strong>
+              or <strong>Alerts</strong> if those options appear. If Google Chrome is listed twice,
+              check the settings for both entries.
+            </li>
+            <li>
+              <strong>Windows.</strong> Open <strong>Settings → System → Notifications</strong>
+              (<strong>Notifications &amp; actions</strong> on Windows 10). Turn on notifications,
+              select your browser, and enable <strong>Show notification banners</strong>.
+            </li>
+          </ul>
+          <p>
+            If Focus or Do Not Disturb is on, allow your browser through it
+            or pause it for the test.
+          </p>
+        </section>
+        <section>
+          <h3 class="settings-heading">Send another test</h3>
+          <p>
+            Close this dialog and select <strong>Send test notification</strong>.
+            For analysis alerts, leave the CodeScope tab open while you switch to another tab
+            or app.
+          </p>
+        </section>
       </div>
     </dialog>
     <dialog id="assistant-checks-dialog" aria-labelledby="assistant-checks-title">
@@ -351,6 +474,19 @@
             </dd>
             <dd id="claude-check-result"></dd>
           </div>
+          <div>
+            <dt>Antigravity</dt>
+            <dd class="settings-location">
+              <code id="antigravity-check-command"></code>
+              <button
+                type="button"
+                class="button"
+                data-copy-command="antigravity-check-command"
+                aria-label="Copy Antigravity command"
+              >Copy</button>
+            </dd>
+            <dd id="antigravity-check-result"></dd>
+          </div>
         </dl>
         <p id="command-copy-status" class="settings-status" role="status"></p>
       </div>
@@ -363,12 +499,36 @@
         </dl>
       </div>
     </dialog>
+    <dialog
+      id="scan-help-dialog"
+      aria-labelledby="scan-help-title"
+      aria-describedby="scan-help-description"
+      closedby="any"
+    >
+      <form method="dialog" class="source-heading">
+        <h2 id="scan-help-title">How Code Scan works</h2>
+        <button class="icon-button" aria-label="Close Code Scan help" autofocus>×</button>
+      </form>
+      <div class="node-dialog-body" id="scan-help-description">
+        CodeScope reads your project files to count source files and lines. It uses local
+        parsers to find functions, classes, and methods in supported languages. Every time
+        the page loads, CodeScope runs a fresh scan on your machine without sending your
+        source code to an AI service.
+      </div>
+    </dialog>
     <dialog id="scan-languages-dialog" aria-labelledby="scan-languages-title" closedby="any">
       <form method="dialog" class="source-heading">
         <h2 id="scan-languages-title">Files and lines by language</h2>
         <button class="icon-button" aria-label="Close language breakdown" autofocus>×</button>
       </form>
       <div class="node-dialog-body">
+        <div class="scan-language-toolbar">
+          <p class="scan-language-help">Choose which languages appear in Code Scan.</p>
+          <div class="scan-language-actions">
+            <button type="button" class="button" data-scan-select="all">Select all</button>
+            <button type="button" class="button" data-scan-select="none">Select none</button>
+          </div>
+        </div>
         <table class="scan-language-table" aria-labelledby="scan-languages-title">
           <thead>
             <tr>
@@ -396,7 +556,7 @@
         <div class="source-heading"><div><span class="eyebrow" id="action-project"></span><h2 id="action-title"></h2></div><button type="button" id="close-action" class="icon-button" aria-label="Close confirmation">×</button></div>
         <div class="action-dialog-body"><p id="action-description"></p><p id="action-usage"></p><p id="action-result"></p></div>
         <div class="action-dialog-buttons">
-          <button class="button" value="no" autofocus>No, go back</button>
+          <button class="button" id="cancel-action" value="no" autofocus>No, go back</button>
           <button class="button primary" id="confirm-action" value="yes" data-local-confirm>
             Yes, proceed
           </button>
@@ -406,14 +566,67 @@
     <dialog id="new-analysis-dialog" aria-labelledby="new-analysis-title">
       <form id="new-analysis-form"></form>
     </dialog>
-    <dialog id="modify-analysis-dialog" aria-labelledby="modify-analysis-title" aria-describedby="modify-analysis-description">
-      <form id="modify-analysis-form" method="dialog">
-        <div class="source-heading"><div><span class="eyebrow" id="modify-analysis-name"></span><h2 id="modify-analysis-title">Modify analysis</h2></div><button type="button" id="close-modify-analysis" class="icon-button" aria-label="Close modification">×</button></div>
-        <div class="project-form-body"><p id="modify-analysis-description">Describe what to change. The updated result will replace this saved analysis when it completes.</p><label for="modification-prompt">What would you like to change?</label><textarea id="modification-prompt" name="prompt" rows="6" required maxlength="4000" placeholder="For example, split the storage component into separate responsibilities and show their connections." autofocus></textarea><p class="form-note">Your current result stays available while the modification runs. Source files stay unchanged.</p></div>
-        <div class="action-dialog-buttons">
-          <button class="button" value="cancel" formnovalidate>Cancel</button>
-          <button class="button primary" value="modify" data-local-confirm>Modify analysis</button>
+    <dialog id="rename-analysis-dialog" aria-labelledby="rename-analysis-title">
+      <form method="dialog">
+        <div class="source-heading">
+          <h2 id="rename-analysis-title">Rename analysis</h2>
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="Close rename dialog"
+            data-close-rename-analysis
+          >×</button>
         </div>
+        <div class="project-form-body">
+          <label for="analysis-title">Analysis title</label>
+          <input id="analysis-title" name="title" required pattern=".*\S.*" autofocus>
+        </div>
+        <div class="action-dialog-buttons">
+          <button type="button" class="button" data-close-rename-analysis>Cancel</button>
+          <button class="button primary" value="save">Save title</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog
+      id="modify-analysis-dialog"
+      class="analysis-prompt-dialog"
+      aria-labelledby="modify-analysis-label modify-analysis-name"
+      aria-describedby="modify-analysis-description"
+    >
+      <form id="modify-analysis-form" method="dialog">
+        <header class="analysis-prompt-heading">
+          <p class="analysis-prompt-kind" id="modify-analysis-label">Modify analysis</p>
+          <h2 id="modify-analysis-name"></h2>
+          <button
+            type="button"
+            id="close-modify-analysis"
+            class="icon-button analysis-prompt-dismiss"
+            aria-label="Close modification"
+          >×</button>
+        </header>
+        <div class="analysis-prompt-body">
+          <label class="analysis-prompt-label" for="modification-prompt">What should change?</label>
+          <textarea
+            id="modification-prompt"
+            name="prompt"
+            rows="3"
+            required
+            maxlength="4000"
+            placeholder="For example, explain how errors are handled."
+            autofocus
+          ></textarea>
+        </div>
+        <footer class="analysis-prompt-footer">
+          <p id="modify-analysis-description">
+            The updated result replaces this analysis when the run succeeds.
+          </p>
+          <div class="analysis-prompt-actions">
+            <button class="button" value="cancel" formnovalidate>Cancel</button>
+            <button class="button primary" value="modify" data-local-confirm>
+              Modify analysis
+            </button>
+          </div>
+        </footer>
       </form>
     </dialog>
     <dialog id="project-dialog" aria-labelledby="add-project-title">
@@ -477,11 +690,98 @@
       <div class="source-heading"><div><span class="eyebrow">NOUN DETAILS</span><h2 id="noun-details-title"></h2></div><button type="button" id="close-noun-details" class="icon-button" aria-label="Close noun details" autofocus>×</button></div>
       <div id="noun-details-body" class="node-dialog-body"></div>
     </dialog>
+    <dialog id="disk-layout-path-dialog" aria-labelledby="disk-layout-path-title">
+      <div class="source-heading">
+        <div>
+          <h2 id="disk-layout-path-title"></h2>
+          <p id="disk-layout-path-context"></p>
+        </div>
+        <button
+          type="button"
+          id="close-disk-layout-path"
+          class="icon-button"
+          aria-label="Close path details"
+          autofocus
+        >×</button>
+      </div>
+      <div id="disk-layout-path-body" class="node-dialog-body"></div>
+    </dialog>
     <dialog id="node-dialog" aria-labelledby="node-title">
       <div class="source-heading"><div><span class="eyebrow" id="node-kind"></span><h2 id="node-title"></h2></div><button type="button" id="close-node" class="icon-button" aria-label="Close component details" autofocus>×</button></div>
       <div id="node-body" class="node-dialog-body"></div>
       <div class="node-dialog-footer"><p id="node-delete-error" role="alert"></p><button type="button" id="delete-node" class="button danger">Delete node</button></div>
     </dialog>
+    <dialog id="class-details-dialog" aria-labelledby="class-details-title">
+      <div class="source-heading">
+        <div class="class-details-heading">
+          <nav
+            id="class-details-trail"
+            class="class-details-trail"
+            aria-label="Visited classes"
+            hidden
+          ></nav>
+          <h2 id="class-details-title"></h2>
+        </div>
+        <button
+          type="button"
+          id="close-class-details"
+          class="icon-button"
+          aria-label="Close class details"
+          autofocus
+        >×</button>
+      </div>
+      <div id="class-details-actions"></div>
+      <p id="class-diagram-error" role="alert"></p>
+      <div id="class-details-body" class="node-dialog-body"></div>
+    </dialog>
+    <dialog
+      id="class-code-scan-dialog"
+      aria-labelledby="class-code-scan-title"
+    >
+      <div class="source-heading">
+        <div class="class-details-heading">
+          <span class="eyebrow">CODE SCAN</span>
+          <h2 id="class-code-scan-title"></h2>
+        </div>
+        <button
+          type="button"
+          id="close-class-code-scan"
+          class="icon-button"
+          aria-label="Close class Code Scan"
+          autofocus
+        >×</button>
+      </div>
+      <div id="class-code-scan-body" class="node-dialog-body"></div>
+    </dialog>
+    <dialog
+      id="class-connection-dialog"
+      aria-labelledby="class-connection-title"
+      aria-describedby="class-connection-description"
+    >
+      <div class="source-heading">
+        <div class="class-details-heading">
+          <span class="eyebrow">CONNECTION</span>
+          <h2 id="class-connection-title" tabindex="0"></h2>
+        </div>
+        <button
+          type="button"
+          id="close-class-connection"
+          class="icon-button"
+          aria-label="Close connection details"
+          autofocus
+        >×</button>
+      </div>
+      <div id="class-connection-body" class="node-dialog-body"></div>
+      <div class="node-dialog-footer">
+        <p id="class-connection-error" role="alert"></p>
+        <div id="class-connection-actions"></div>
+      </div>
+    </dialog>
+    <dialog
+      id="class-relationship-dialog"
+      aria-labelledby="class-relationship-title"
+      aria-describedby="class-relationship-description"
+    ></dialog>
     <dialog id="delete-node-dialog" aria-labelledby="delete-node-title" aria-describedby="delete-node-description">
       <form method="dialog">
         <div class="source-heading"><div><span class="eyebrow">EDIT SAVED DIAGRAM</span><h2 id="delete-node-title">Delete node?</h2></div><button type="button" id="close-delete-node" class="icon-button" aria-label="Close delete confirmation">×</button></div>
@@ -491,6 +791,21 @@
           <button class="button danger" value="yes" data-local-confirm>Yes, delete node</button>
         </div>
       </form>
+    </dialog>
+    <dialog
+      id="analysis-prompts-dialog"
+      class="analysis-prompt-dialog"
+      aria-labelledby="analysis-prompts-label analysis-prompts-name"
+      closedby="any"
+    >
+      <header class="analysis-prompt-heading">
+        <p class="analysis-prompt-kind" id="analysis-prompts-label">Prompts</p>
+        <h2 id="analysis-prompts-name"></h2>
+        <form class="analysis-prompt-dismiss" method="dialog">
+          <button class="icon-button" aria-label="Close prompts" autofocus>×</button>
+        </form>
+      </header>
+      <div class="analysis-prompt-body" id="analysis-prompts-body"></div>
     </dialog>
     <dialog
       id="analysis-changes-dialog"

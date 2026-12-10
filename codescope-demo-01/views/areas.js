@@ -1,37 +1,28 @@
 import { escapeHtml as escape, formatText } from '../content.js';
 import { renderIcon } from '../ui/icons.js';
 import { renderSourceDisclosure } from '../ui/source-links.js';
-import {
-  renderAnalysisControls,
-  renderAnalysisFreshness,
-  renderAnalysisLabel,
-} from '../ui/analysis-controls.js';
-
+import { renderAnalysisControls, renderAnalysisFreshness, renderAnalysisLabel, } from '../ui/analysis-controls.js';
+import { renderAnalysisSidebarHeading } from '../ui/new-analysis.js';
 // Recover the selected box's ancestry for a bounded, source-independent breadcrumb.
 function getAreaTrail(areas, areaId) {
-  const nodes = new Map(areas.map(
+    const nodes = new Map(areas.map(
     // Index boxes once so parent lookups do not depend on result ordering.
-    (area) => [area.id, area],
-  ));
-  const trail = [];
-  const seen = new Set();
-  let current = nodes.get(areaId);
-
-  while (current && !seen.has(current.id)) {
-    seen.add(current.id);
-    trail.unshift(current);
-    current = nodes.get(current.parentId);
-  }
-
-  return trail;
+    (area) => [area.id, area]));
+    const trail = [];
+    const seen = new Set();
+    let current = areaId ? nodes.get(areaId) : undefined;
+    while (current && !seen.has(current.id)) {
+        seen.add(current.id);
+        trail.unshift(current);
+        current = nodes.get(current.parentId ?? '');
+    }
+    return trail;
 }
-
 // Show the current level as equal-weight boxes with descriptions and drill-down links.
 function renderAreaCard(area, childCounts, selectedId, projectUrl) {
-  const count = childCounts.get(area.id) || 0;
-  const destination = projectUrl('areas', `${selectedId}/${area.id}`);
-
-  return /* HTML */ `
+    const count = childCounts.get(area.id) || 0;
+    const destination = projectUrl('areas', `${selectedId}/${area.id}`);
+    return /* HTML */ `
     <section class="area-card">
       <a class="area-card-link" href="${destination}">
         <span class="area-card-icon">${renderIcon('areas')}</span>
@@ -45,22 +36,18 @@ function renderAreaCard(area, childCounts, selectedId, projectUrl) {
     </section>
   `;
 }
-
 // List the saved maps and highlight the current selection.
-function renderAreasNavigation(project, selected, { projectUrl }) {
-  const analyses = project.areaAnalyses || [];
-
-  return /* HTML */ `
+function renderAreasNavigation(project, selected, { projectUrl, actionsBusy }) {
+    const analyses = project.areaAnalyses || [];
+    return /* HTML */ `
     <aside class="sidebar areas-sidebar" aria-label="Areas analysis navigation">
-      <div class="sidebar-heading">
-        <h2>Areas</h2>
-      </div>
+      ${renderAnalysisSidebarHeading('areas', 'Areas', { busy: actionsBusy })}
       <p class="sidebar-description">Explore the pieces that make up your application.</p>
       <h3 class="tiny-label saved-analysis-count">${analyses.length} SAVED</h3>
       <div class="flow-options">
         ${analyses.map(
-          // Saved maps always open at their top level.
-          (analysis, index) => /* HTML */ `
+    // Saved maps always open at their top level.
+    (analysis, index) => /* HTML */ `
             <a
               class="flow-option ${analysis.id === selected?.id ? 'active' : ''}"
               href="${projectUrl('areas', analysis.id)}"
@@ -69,37 +56,34 @@ function renderAreasNavigation(project, selected, { projectUrl }) {
               <span class="flow-option-number">${String(index + 1).padStart(2, '0')}</span>
               <strong>${escape(analysis.title)}</strong>
             </a>
-          `,
-        ).join('')}
+          `).join('')}
       </div>
     </aside>
   `;
 }
-
 // Keep every enclosing area addressable with ordinary links and browser history.
 function renderAreaBreadcrumb(selected, trail, projectUrl) {
-  return /* HTML */ `
+    return /* HTML */ `
     <nav class="area-breadcrumb" aria-label="Area hierarchy">
       <a href="${projectUrl('areas', selected.id)}" ${!trail.length ? 'aria-current="page"' : ''}>
         All areas
       </a>
       ${trail.map(
-        // Mark the selected box while preserving links to every enclosing responsibility.
-        (area, index) => /* HTML */ `
+    // Mark the selected box while preserving links to every enclosing responsibility.
+    (area, index) => /* HTML */ `
           ${renderIcon('chevron')}
           <a
             href="${projectUrl('areas', `${selected.id}/${area.id}`)}"
             ${index === trail.length - 1 ? 'aria-current="page"' : ''}
           >${escape(area.name)}</a>
-        `,
-      ).join('')}
+        `).join('')}
     </nav>
   `;
 }
-
 // Explain the selected responsibility and render just its immediate children.
 function renderAreasContent(project, selected, { areaId, actionsBusy, projectUrl }) {
-  if (!selected) return /* HTML */ `
+    if (!selected)
+        return /* HTML */ `
     <span class="eyebrow">AREAS</span>
     <h2>See how ${escape(project.name)} fits together</h2>
     <p class="lead">
@@ -108,36 +92,29 @@ function renderAreasContent(project, selected, { areaId, actionsBusy, projectUrl
       Each area explains its responsibility and links to the source.
     </p>
   `;
-
-  const trail = getAreaTrail(selected.areas, areaId);
-  const current = trail.at(-1);
-  const children = [];
-  const childCounts = new Map();
-
-  for (const area of selected.areas) {
-    childCounts.set(area.parentId, (childCounts.get(area.parentId) || 0) + 1);
-    if (area.parentId === (current?.id || null)) children.push(area);
-  }
-
-  return /* HTML */ `
+    const trail = getAreaTrail(selected.areas, areaId);
+    const current = trail.at(-1);
+    const children = [];
+    const childCounts = new Map();
+    for (const area of selected.areas) {
+        if (area.parentId !== null)
+            childCounts.set(area.parentId, (childCounts.get(area.parentId) || 0) + 1);
+        if (area.parentId === (current?.id || null))
+            children.push(area);
+    }
+    return /* HTML */ `
     <div class="content-heading">
       <div>
         ${renderAnalysisLabel('AREAS', project.areaAnalyses || [], selected.id)}
         <h2>${escape(selected.title)}</h2>
         <p class="lead">${formatText(selected.description)}</p>
         ${renderSourceDisclosure(selected.sources)}
-        ${selected.requestedScope?.trim() ? /* HTML */ `
-          <details class="analysis-disclosure prompt-disclosure">
-            <summary>${renderIcon('chevron')}Prompt</summary>
-            <p>${escape(selected.requestedScope)}</p>
-          </details>
-        ` : ''}
       </div>
       ${renderAnalysisControls('areas', selected.id, {
-        busy: actionsBusy, review: selected.review,
-      })}
+        busy: actionsBusy, sourceComparison: selected.sourceComparison,
+    })}
     </div>
-    ${renderAnalysisFreshness(selected.review)}
+    ${renderAnalysisFreshness(selected.sourceComparison)}
     ${renderAreaBreadcrumb(selected, trail, projectUrl)}
     ${current ? /* HTML */ `
       <section class="area-detail">
@@ -149,22 +126,20 @@ function renderAreasContent(project, selected, { areaId, actionsBusy, projectUrl
     ${children.length ? /* HTML */ `
       <div class="area-grid">
         ${children.map(
-          // Show a single level at a time even when the saved map contains deeper boxes.
-          (area) => renderAreaCard(area, childCounts, selected.id, projectUrl),
-        ).join('')}
+    // Show a single level at a time even when the saved map contains deeper boxes.
+    (area) => renderAreaCard(area, childCounts, selected.id, projectUrl)).join('')}
       </div>
     ` : /* HTML */ `
       <p class="area-level-hint">
         ${current ? 'This is the most detailed level in this map.'
-          : 'No areas were identified in this scope.'}
+        : 'No areas were identified in this scope.'}
       </p>
     `}
   `;
 }
-
 // Render a saved hierarchy or the introduction without owning requests or navigation state.
 export function renderAreasView(project, selected, options) {
-  return /* HTML */ `
+    return /* HTML */ `
     <div class="workspace areas-workspace">
       ${renderAreasNavigation(project, selected, options)}
       <article class="areas-content">
