@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-BK6NH2Z2HE"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'G-BK6NH2Z2HE');
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive visual guides and educational notes on software engineering, operating systems, and programming languages by Petko Minkov.">
+  <meta property="og:title" content="Edu — Petko Minkov">
+  <meta property="og:description" content="Interactive visual guides on systems, languages, and how software works under the hood.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://pminkov.github.io/edu/">
+  <title>Edu — Petko Minkov</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f0e7;
+      --paper-raised: #fbf8f1;
+      --ink: #20231f;
+      --muted: #666960;
+      --rule: #d2cec2;
+      --accent: #3d5b4f;
+      --accent-soft: #dce5df;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-height: 100%;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(circle at 84% 8%, rgba(61, 91, 79, 0.09), transparent 30rem),
+        var(--paper);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .page {
+      width: min(1040px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 32px 0 48px;
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--rule);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .site-nav a {
+      text-decoration: none;
+    }
+
+    .site-nav a:hover,
+    .site-nav a:focus-visible {
+      color: var(--accent);
+    }
+
+    .hero {
+      padding: 32px 0 28px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.85rem, 3vw, 2.4rem);
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+
+    .intro {
+      max-width: 42rem;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .shelf-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: baseline;
+      margin-bottom: 14px;
+    }
+
+    .shelf-heading h2,
+    .shelf-heading p {
+      margin: 0;
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .shelf-heading p {
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    .guide-list {
+      display: grid;
+      gap: 14px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+
+    .guide-card {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 24px;
+      padding: 22px 26px;
+      overflow: hidden;
+      background: color-mix(in srgb, var(--paper-raised) 92%, transparent);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+    }
+
+    .guide-card:hover,
+    .guide-card:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 10px 28px rgba(32, 35, 31, 0.07);
+      transform: translateY(-1px);
+    }
+
+    .guide-card-main {
+      position: relative;
+      z-index: 1;
+      max-width: 670px;
+    }
+
+    .guide-kicker {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--accent);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .guide-card h3 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .guide-subtitle {
+      margin: 6px 0 0;
+      color: var(--accent);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .guide-description {
+      max-width: 590px;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .guide-link {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      border-radius: inherit;
+    }
+
+    .guide-link:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    .guide-action {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      align-self: center;
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .guide-action span {
+      display: grid;
+      width: 2.1rem;
+      height: 2.1rem;
+      margin-left: 10px;
+      place-items: center;
+      background: var(--accent);
+      border-radius: 50%;
+      color: var(--paper-raised);
+      font-size: 0.95rem;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--rule);
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    footer p {
+      margin: 0;
+    }
+
+    footer a {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    @media (max-width: 700px) {
+      .guide-card {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        padding: 18px 20px;
+      }
+
+      .guide-action {
+        justify-self: start;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .page {
+        width: min(100% - 28px, 1040px);
+        padding-top: 22px;
+      }
+
+      .site-nav span {
+        display: none;
+      }
+
+      .shelf-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      footer {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .guide-card {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="page">
+    <nav class="site-nav" aria-label="Primary navigation">
+      <a href="../">Petko Minkov</a>
+      <span>Edu</span>
+    </nav>
+
+    <header class="hero">
+      <h1>Edu</h1>
+      <p class="intro">Interactive visual guides and notes on systems, languages, and how software works under the hood.</p>
+    </header>
+
+    <section aria-labelledby="guides-title">
+      <div class="shelf-heading">
+        <h2 id="guides-title">Guides</h2>
+        <p>3 guides</p>
+      </div>
+
+      <ol class="guide-list">
+        <li>
+          <article class="guide-card">
+            <div class="guide-card-main">
+              <span class="guide-kicker">Systems · Operating Systems</span>
+              <h3>Processes, Virtual Memory &amp; IPC</h3>
+              <p class="guide-subtitle">Address spaces, page tables, swap, pipes, sockets &amp; shared memory</p>
+              <p class="guide-description">How an operating system isolates processes with virtual memory, maps pages to RAM and swap, and moves bytes across process boundaries with IPC.</p>
+            </div>
+            <div class="guide-action" aria-hidden="true">Open <span>→</span></div>
+            <a class="guide-link" href="./processes/" aria-label="Open Processes, Virtual Memory and IPC"></a>
+          </article>
+        </li>
+        <li>
+          <article class="guide-card">
+            <div class="guide-card-main">
+              <span class="guide-kicker">Runtime · JavaScript &amp; V8</span>
+              <h3>V8 &amp; Node.js Memory</h3>
+              <p class="guide-subtitle">Generational heap, garbage collection, RSS, swap &amp; worker isolation</p>
+              <p class="guide-description">Where V8's managed heap and native C++ memory live inside an OS process, why swap freezes GC, and how spawn, fork, and worker_threads compare.</p>
+            </div>
+            <div class="guide-action" aria-hidden="true">Open <span>→</span></div>
+            <a class="guide-link" href="./v8/" aria-label="Open V8 and Node.js Memory"></a>
+          </article>
+        </li>
+        <li>
+          <article class="guide-card">
+            <div class="guide-card-main">
+              <span class="guide-kicker">Languages · TypeScript</span>
+              <h3>Intro to TypeScript Types</h3>
+              <p class="guide-subtitle">Primitives, unions, mapped types &amp; recursive types</p>
+              <p class="guide-description">Learn to describe values, narrow unions, and build derived types step by step using interactive traces and examples.</p>
+            </div>
+            <div class="guide-action" aria-hidden="true">Open <span>→</span></div>
+            <a class="guide-link" href="./learntypescript/" aria-label="Open Intro to TypeScript Types"></a>
+          </article>
+        </li>
+      </ol>
+    </section>
+
+    <footer>
+      <p>Petko Minkov · Bay Area</p>
+      <a href="../">Back to home →</a>
+    </footer>
+  </main>
+</body>
+</html>

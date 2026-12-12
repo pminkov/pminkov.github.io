@@ -1,0 +1,1102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-BK6NH2Z2HE"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('js', new Date());
+      gtag('config', 'G-BK6NH2Z2HE');
+    </script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A visual guide to OS processes, virtual address spaces, page tables, swap, and IPC (pipes, Unix domain sockets, TCP, and shared memory).">
+    <meta property="og:title" content="Processes, Virtual Memory & IPC — Petko Minkov">
+    <meta property="og:description" content="A visual guide to OS processes, virtual memory, swap, and inter-process communication.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://pminkov.github.io/edu/processes/">
+    <title>Processes, Virtual Memory &amp; IPC — Petko Minkov</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --page-bg: #f4f0e7;
+        --plate-bg: #faf9f5;
+        --plate-border: #ddd8cc;
+        --plate-dot: rgba(27, 42, 34, 0.08);
+        --rule: #e7e3da;
+        --ink: #17211c;
+        --muted: #58655e;
+        --faint: #7a867f;
+
+        --dark-top: #1e3227;
+        --dark-bottom: #15241c;
+        --dark-border: #2c4738;
+        --dark-ink: #f4faf6;
+        --dark-muted: #bdd8c8;
+
+        --sage-bg: #eff5f1;
+        --sage-border: #c3d9cb;
+        --sage-ink: #1f4731;
+        --sage-line: #326a4b;
+        --sage-pill: #dfece3;
+
+        --amber-bg: #f8f3e8;
+        --amber-border: #dfd1b8;
+        --amber-ink: #57411e;
+        --amber-pill: #eee3cd;
+
+        --purple-bg: #f5f3fc;
+        --purple-border: #c6bae4;
+        --purple-ink: #3c2b63;
+        --purple-line: #6d52a3;
+        --purple-pill: #e9e3f8;
+
+        --blue-bg: #eef5fc;
+        --blue-border: #bdd4ec;
+        --blue-ink: #1e4268;
+        --blue-pill: #dceaf8;
+
+        --danger-bg: #fdf2f2;
+        --danger-border: #e7c2c2;
+        --danger-ink: #842a2a;
+        --danger-pill: #f9dfdf;
+
+        font: 14px/1.45 var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      * { box-sizing: border-box; }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        padding: 20px 16px 48px;
+        background:
+          radial-gradient(circle at 84% 4%, rgba(50, 106, 75, 0.07), transparent 28rem),
+          var(--page-bg);
+        color: var(--ink);
+      }
+
+      h1, h2, h3, p, figure { margin: 0; }
+      code { font-family: var(--mono); font-size: 0.9em; }
+
+      :focus-visible {
+        outline: 2px solid var(--sage-line);
+        outline-offset: 2px;
+      }
+
+      /* Top breadcrumb bar */
+      .site-bar {
+        max-width: 940px;
+        margin: 0 auto 14px;
+        padding: 0 4px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .breadcrumbs {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+
+      .breadcrumbs a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+
+      .breadcrumbs a:hover {
+        color: var(--sage-ink);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      .breadcrumbs [aria-hidden] {
+        color: #b7b1a5;
+      }
+
+      .breadcrumbs [aria-current] {
+        color: var(--ink);
+      }
+
+      .plate {
+        max-width: 940px;
+        margin-inline: auto;
+        padding: 26px 28px 30px;
+        border: 1px solid var(--plate-border);
+        border-radius: 18px;
+        background:
+          radial-gradient(circle, var(--plate-dot) 1px, transparent 1px) 0 0 / 18px 18px,
+          var(--plate-bg);
+        box-shadow:
+          0 1px 2px rgba(20, 28, 24, 0.04),
+          0 14px 36px -18px rgba(20, 28, 24, 0.14);
+      }
+
+      /* Header */
+      .plate-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        padding-bottom: 14px;
+        margin-bottom: 22px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .title-group {
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .sep { color: #c5c0b6; }
+      .subtitle { font-size: 13.5px; color: var(--muted); font-weight: 500; }
+
+      .toc-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .toc-pill {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+        background: #fff;
+        border: 1px solid var(--plate-border);
+        border-radius: 999px;
+        padding: 3px 9px;
+        text-decoration: none;
+        transition: border-color 140ms, color 140ms;
+      }
+
+      .toc-pill:hover { border-color: var(--sage-line); color: var(--ink); }
+
+      /* Sections */
+      .section {
+        margin-bottom: 28px;
+        scroll-margin-top: 20px;
+      }
+
+      .section:last-child { margin-bottom: 0; }
+
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .section-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--faint);
+      }
+
+      .section-num {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        background: var(--dark-top);
+        color: #fff;
+        font-size: 11px;
+        display: inline-grid;
+        place-items: center;
+        letter-spacing: 0;
+      }
+
+      .section-lead {
+        font-size: 12.5px;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+
+      /* Section 1: Process & Virtual Address Space */
+      .addr-layout {
+        display: grid;
+        grid-template-columns: minmax(250px, 0.95fr) minmax(0, 1.25fr);
+        gap: 16px;
+        align-items: stretch;
+      }
+
+      .mem-stack {
+        background: #fff;
+        border: 1px solid var(--plate-border);
+        border-radius: 13px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .addr-cap {
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--faint);
+        padding: 0 2px;
+      }
+
+      .seg {
+        border-radius: 8px;
+        padding: 7px 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border: 1px solid transparent;
+      }
+
+      .seg-name {
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .seg-note {
+        font-size: 11px;
+        opacity: 0.85;
+        text-align: right;
+      }
+
+      .seg-kernel {
+        background: #232a26;
+        color: #e4ece7;
+        border-color: #36413b;
+      }
+
+      .seg-stack {
+        background: var(--blue-bg);
+        color: var(--blue-ink);
+        border-color: var(--blue-border);
+      }
+
+      .seg-gap {
+        border: 1px dashed #d3cec2;
+        background: repeating-linear-gradient(
+          -45deg,
+          #faf9f5,
+          #faf9f5 6px,
+          #f3f0e8 6px,
+          #f3f0e8 12px
+        );
+        color: var(--faint);
+        justify-content: center;
+        font-size: 11px;
+        padding: 5px 10px;
+      }
+
+      .seg-mmap {
+        background: var(--purple-bg);
+        color: var(--purple-ink);
+        border-color: var(--purple-border);
+      }
+
+      .seg-heap {
+        background: var(--sage-bg);
+        color: var(--sage-ink);
+        border-color: var(--sage-border);
+      }
+
+      .seg-static {
+        background: var(--amber-bg);
+        color: var(--amber-ink);
+        border-color: var(--amber-border);
+      }
+
+      .concepts-col {
+        display: grid;
+        grid-template-rows: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .concept-card {
+        background: #fff;
+        border: 1px solid var(--plate-border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+      }
+
+      .concept-card.highlight {
+        background: var(--sage-bg);
+        border-color: var(--sage-border);
+      }
+
+      .concept-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .concept-text {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.42;
+      }
+
+      /* Section 2: Virtual Memory -> Page Table -> RAM + Swap */
+      .mode-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .mode-btn {
+        appearance: none;
+        font: 600 11.5px/1 var(--sans);
+        color: var(--muted);
+        background: #fff;
+        border: 1px solid var(--plate-border);
+        border-radius: 999px;
+        padding: 6px 11px;
+        cursor: pointer;
+        transition: background 140ms, border-color 140ms, color 140ms;
+      }
+
+      .mode-btn:hover { border-color: var(--sage-line); color: var(--ink); }
+
+      .mode-btn[aria-pressed='true'] {
+        background: var(--dark-top);
+        border-color: var(--dark-top);
+        color: #fff;
+      }
+
+      .vm-box {
+        background: #fff;
+        border: 1px solid var(--plate-border);
+        border-radius: 14px;
+        padding: 16px;
+      }
+
+      .vm-svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      .vm-path {
+        transition: opacity 160ms, stroke-width 160ms;
+      }
+
+      .vm-path.dim { opacity: 0.14; }
+      .vm-path.hot { stroke-width: 2.8; }
+
+      .vm-caption {
+        margin-top: 10px;
+        padding: 9px 12px;
+        border-radius: 9px;
+        background: var(--plate-bg);
+        border: 1px solid var(--rule);
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .cap-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: var(--sage-line);
+      }
+
+      /* Latency comparison bar */
+      .speed-strip {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .speed-card {
+        background: var(--plate-bg);
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        padding: 9px 11px;
+      }
+
+      .speed-card.slow {
+        background: var(--danger-bg);
+        border-color: var(--danger-border);
+      }
+
+      .speed-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+
+      .speed-label { font-size: 11.5px; font-weight: 700; }
+      .speed-num { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+      .speed-card.slow .speed-num { color: var(--danger-ink); font-weight: 700; }
+
+      .bar-track {
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(23, 33, 28, 0.08);
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+      }
+
+      /* Section 3: IPC, Pipes & Sockets */
+      .ipc-box {
+        background: #fff;
+        border: 1px solid var(--plate-border);
+        border-radius: 14px;
+        padding: 16px;
+      }
+
+      .ipc-svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      .ipc-cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .ipc-card {
+        background: var(--plate-bg);
+        border: 1px solid var(--rule);
+        border-radius: 11px;
+        padding: 11px 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .ipc-card.pipe {
+        background: var(--amber-bg);
+        border-color: var(--amber-border);
+      }
+
+      .ipc-card.unix {
+        background: var(--purple-bg);
+        border-color: var(--purple-border);
+      }
+
+      .ipc-card.net {
+        background: var(--blue-bg);
+        border-color: var(--blue-border);
+      }
+
+      .ipc-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .ipc-name {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .ipc-dir {
+        font-family: var(--mono);
+        font-size: 10px;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.72);
+        color: var(--muted);
+      }
+
+      .ipc-desc {
+        font-size: 11.8px;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+
+      .ipc-example {
+        margin-top: auto;
+        padding-top: 4px;
+        font-family: var(--mono);
+        font-size: 10.5px;
+        color: var(--ink);
+        opacity: 0.85;
+      }
+
+      .shm-note {
+        margin-top: 10px;
+        padding: 8px 12px;
+        border-radius: 9px;
+        background: var(--sage-bg);
+        border: 1px solid var(--sage-border);
+        font-size: 11.8px;
+        color: var(--sage-ink);
+      }
+
+      .page-footer {
+        max-width: 940px;
+        margin: 18px auto 0;
+        padding: 0 4px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+
+      .page-footer a {
+        color: var(--sage-ink);
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .page-footer a:hover {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      @media (max-width: 780px) {
+        .addr-layout,
+        .speed-strip,
+        .ipc-cards {
+          grid-template-columns: 1fr;
+        }
+        .plate { padding: 18px 16px 22px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .vm-path, .mode-btn, .toc-pill { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-bar">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../../">Home</a>
+        <span aria-hidden="true">/</span>
+        <a href="../">Edu</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Processes, Memory &amp; IPC</span>
+      </nav>
+    </header>
+
+    <main class="plate">
+      <header class="plate-head">
+        <div class="title-group">
+          <h1 class="brand">Back to Basics</h1>
+          <span class="sep">/</span>
+          <span class="subtitle">Processes, Virtual Memory, Swap &amp; IPC</span>
+        </div>
+        <nav class="toc-pills" aria-label="Sections">
+          <a class="toc-pill" href="#address-space">1. Address Space</a>
+          <a class="toc-pill" href="#virtual-memory">2. Memory &amp; Swap</a>
+          <a class="toc-pill" href="#ipc">3. IPC, Pipes &amp; Sockets</a>
+        </nav>
+      </header>
+
+      <!-- SECTION 1 -->
+      <section class="section" id="address-space" aria-labelledby="heading-address-space">
+        <div class="section-head">
+          <h2 class="section-kicker" id="heading-address-space">
+            <span class="section-num">1</span>
+            A Process &amp; Its Virtual Address Space
+          </h2>
+        </div>
+        <p class="section-lead">
+          An OS <strong>process</strong> is an isolated container with its own private map of
+          memory addresses. Every process believes it owns the entire range from
+          <code>0x0000…</code> to <code>0xFFFF…</code> by itself.
+        </p>
+
+        <div class="addr-layout">
+          <div class="mem-stack" aria-label="Process virtual address layout">
+            <div class="addr-cap"><span>High addresses</span><span>0xFFFF…</span></div>
+
+            <div class="seg seg-kernel">
+              <span class="seg-name">Kernel Space</span>
+              <span class="seg-note">OS only · crashes if touched</span>
+            </div>
+            <div class="seg seg-stack">
+              <span class="seg-name">Stack ↓</span>
+              <span class="seg-note">Call frames, locals (per thread)</span>
+            </div>
+            <div class="seg seg-gap">unmapped virtual holes (0 bytes of RAM used)</div>
+            <div class="seg seg-mmap">
+              <span class="seg-name">mmap / Shared Libs</span>
+              <span class="seg-note">Shared libraries (libc), mapped files, arenas</span>
+            </div>
+            <div class="seg seg-gap">room to grow</div>
+            <div class="seg seg-heap">
+              <span class="seg-name">Heap ↑</span>
+              <span class="seg-note">Dynamic allocations (malloc / C++)</span>
+            </div>
+            <div class="seg seg-static">
+              <span class="seg-name">Data &amp; Text (Code)</span>
+              <span class="seg-note">Globals + read-only binary instructions</span>
+            </div>
+
+            <div class="addr-cap"><span>Low addresses</span><span>0x0000…</span></div>
+          </div>
+
+          <div class="concepts-col">
+            <div class="concept-card highlight">
+              <div class="concept-title">Why isolation works</div>
+              <p class="concept-text">
+                Address <code>0x7f104000</code> in Process A and <code>0x7f104000</code> in
+                Process B point to completely different physical RAM. A bug or crash in one
+                cannot corrupt the other.
+              </p>
+            </div>
+
+            <div class="concept-card">
+              <div class="concept-title">Virtual size ≠ real RAM</div>
+              <p class="concept-text">
+                Asking the OS for 4 GB of address space via <code>mmap</code> just reserves
+                numbers on paper. Physical RAM is only assigned when your code actually
+                reads/writes a page (<strong>demand paging</strong>).
+              </p>
+            </div>
+
+            <div class="concept-card">
+              <div class="concept-title">Memory is sliced into fixed Pages</div>
+              <p class="concept-text">
+                The OS never tracks individual bytes—it manages fixed chunks called
+                <strong>pages</strong> (typically <code>4 KB</code> on x86, <code>16 KB</code> on
+                Apple Silicon).
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2 -->
+      <section class="section" id="virtual-memory" aria-labelledby="heading-virtual-memory">
+        <div class="section-head">
+          <h2 class="section-kicker" id="heading-virtual-memory">
+            <span class="section-num">2</span>
+            Virtual Memory, Page Tables &amp; Swap
+          </h2>
+          <div class="mode-buttons" role="group" aria-label="Memory path filter">
+            <button class="mode-btn" type="button" data-mode="all" aria-pressed="true">All</button>
+            <button class="mode-btn" type="button" data-mode="hit" aria-pressed="false">
+              RAM Hit
+            </button>
+            <button class="mode-btn" type="button" data-mode="shared" aria-pressed="false">
+              Shared Page
+            </button>
+            <button class="mode-btn" type="button" data-mode="swap" aria-pressed="false">
+              Swap / Page Fault
+            </button>
+          </div>
+        </div>
+
+        <div class="vm-box">
+          <svg class="vm-svg" viewBox="0 0 840 286" role="img"
+            aria-label="Virtual pages mapped through page tables to physical RAM and disk swap">
+            <!-- Column headers -->
+            <text x="108" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#58655e">
+              VIRTUAL PAGES (PER PROCESS)
+            </text>
+            <text x="415" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#58655e">
+              CPU MMU + PAGE TABLES
+            </text>
+            <text x="720" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#58655e">
+              PHYSICAL HARDWARE
+            </text>
+
+            <!-- Process A -->
+            <rect x="14" y="32" width="188" height="110" rx="11" fill="#eff5f1" stroke="#c3d9cb" />
+            <text x="26" y="51" font-size="11.5" font-weight="700" fill="#1f4731">Process A</text>
+            <rect x="26" y="60" width="164" height="22" rx="5" fill="#fff" stroke="#b6d2c0" />
+            <text x="34" y="75" font-size="10.5" font-family="ui-monospace, monospace" fill="#1f4731">
+              VA #1 · hot heap
+            </text>
+            <rect x="26" y="86" width="164" height="22" rx="5" fill="#eef5fc" stroke="#bdd4ec" />
+            <text x="34" y="101" font-size="10.5" font-family="ui-monospace, monospace" fill="#1e4268">
+              VA #2 · shared lib (RO)
+            </text>
+            <rect x="26" y="112" width="164" height="22" rx="5" fill="#fdf2f2" stroke="#e7c2c2" />
+            <text x="34" y="127" font-size="10.5" font-family="ui-monospace, monospace" fill="#842a2a">
+              VA #3 · cold page
+            </text>
+
+            <!-- Process B -->
+            <rect x="14" y="158" width="188" height="110" rx="11" fill="#f5f3fc" stroke="#c6bae4" />
+            <text x="26" y="177" font-size="11.5" font-weight="700" fill="#3c2b63">Process B</text>
+            <rect x="26" y="186" width="164" height="22" rx="5" fill="#eef5fc" stroke="#bdd4ec" />
+            <text x="34" y="201" font-size="10.5" font-family="ui-monospace, monospace" fill="#1e4268">
+              VA #2 · shared lib (RO)
+            </text>
+            <rect x="26" y="212" width="164" height="22" rx="5" fill="#fff" stroke="#d0c6ea" />
+            <text x="34" y="227" font-size="10.5" font-family="ui-monospace, monospace" fill="#3c2b63">
+              VA #1 · private heap
+            </text>
+            <rect x="26" y="238" width="164" height="22" rx="5" fill="#f6f2eb" stroke="#dcd2c4"
+              stroke-dasharray="4 3" />
+            <text x="34" y="253" font-size="10.5" font-family="ui-monospace, monospace" fill="#7a867f">
+              VA #9 · reserved (unused)
+            </text>
+
+            <!-- Center MMU / Page Table box -->
+            <rect x="305" y="32" width="220" height="236" rx="12" fill="#f8f3e8" stroke="#dfd1b8" />
+            <text x="415" y="53" text-anchor="middle" font-size="11.5" font-weight="700" fill="#57411e">
+              Hardware Translation
+            </text>
+            <text x="415" y="68" text-anchor="middle" font-size="10" fill="#7c633b">
+              TLB caches recent lookups (~1 ns)
+            </text>
+
+            <rect x="319" y="80" width="192" height="32" rx="7" fill="#fff" stroke="#c3d9cb" />
+            <text x="415" y="94" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f4731">
+              Present in RAM
+            </text>
+            <text x="415" y="106" text-anchor="middle" font-size="10" fill="#58655e">
+              VA → Physical Frame #
+            </text>
+
+            <rect x="319" y="122" width="192" height="34" rx="7" fill="#eef5fc" stroke="#bdd4ec" />
+            <text x="415" y="137" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e4268">
+              Shared Read-Only / COW
+            </text>
+            <text x="415" y="149" text-anchor="middle" font-size="10" fill="#58655e">
+              2 processes → 1 RAM frame
+            </text>
+
+            <rect x="319" y="166" width="192" height="40" rx="7" fill="#fdf2f2" stroke="#e7c2c2" />
+            <text x="415" y="182" text-anchor="middle" font-size="10.5" font-weight="700" fill="#842a2a">
+              Not in RAM → Page Fault!
+            </text>
+            <text x="415" y="196" text-anchor="middle" font-size="10" fill="#842a2a">
+              OS pauses thread, loads from Swap
+            </text>
+
+            <rect x="319" y="216" width="192" height="38" rx="7" fill="#faf9f5" stroke="#dcd2c4"
+              stroke-dasharray="4 3" />
+            <text x="415" y="232" text-anchor="middle" font-size="10.5" font-weight="700" fill="#58655e">
+              Unmapped (Lazy)
+            </text>
+            <text x="415" y="245" text-anchor="middle" font-size="10" fill="#7a867f">
+              Gets a zeroed RAM page on 1st write
+            </text>
+
+            <!-- Physical RAM -->
+            <rect x="618" y="32" width="208" height="148" rx="11" fill="#1e3227" stroke="#2c4738" />
+            <text x="632" y="52" font-size="11.5" font-weight="700" fill="#f4faf6">Physical RAM (Fast)</text>
+            <rect x="630" y="62" width="184" height="24" rx="5" fill="#2c4a39" stroke="#46725a" />
+            <text x="640" y="78" font-size="10.5" font-family="ui-monospace, monospace" fill="#e6f7ec">
+              Frame 0x04 · A's heap
+            </text>
+            <rect x="630" y="92" width="184" height="24" rx="5" fill="#224162" stroke="#4c7eb3" />
+            <text x="640" y="108" font-size="10.5" font-family="ui-monospace, monospace" fill="#dceeff">
+              Frame 0x09 · libc (1x)
+            </text>
+            <rect x="630" y="122" width="184" height="24" rx="5" fill="#3d305c" stroke="#7660ab" />
+            <text x="640" y="138" font-size="10.5" font-family="ui-monospace, monospace" fill="#ede7ff">
+              Frame 0x11 · B's heap
+            </text>
+            <text x="632" y="168" font-size="9.5" fill="#9bc2ab">
+              When RAM fills, OS evicts cold pages ↓
+            </text>
+
+            <!-- Disk Swap -->
+            <rect x="618" y="196" width="208" height="72" rx="11" fill="#fdf2f2" stroke="#e7c2c2" />
+            <text x="632" y="216" font-size="11.5" font-weight="700" fill="#842a2a">
+              Swap Space (SSD / Disk)
+            </text>
+            <rect x="630" y="226" width="184" height="28" rx="5" fill="#fff" stroke="#e7c2c2" />
+            <text x="640" y="244" font-size="10.5" font-family="ui-monospace, monospace" fill="#842a2a">
+              Slot #42 · A's cold page
+            </text>
+
+            <!-- Connection Paths -->
+            <!-- RAM Hit (A & B) -->
+            <g class="vm-path" data-vm="hit" stroke="#326a4b" stroke-width="2" fill="none">
+              <path d="M190 71 C245 71, 260 92, 319 92" />
+              <path d="M511 92 C565 92, 575 74, 630 74" />
+            </g>
+            <g class="vm-path" data-vm="hit" stroke="#6d52a3" stroke-width="2" fill="none">
+              <path d="M190 223 C252 223, 255 102, 319 102" />
+              <path d="M511 102 C565 102, 575 134, 630 134" />
+            </g>
+
+            <!-- Shared page -->
+            <g class="vm-path" data-vm="shared" stroke="#2c6eb5" stroke-width="2" fill="none">
+              <path d="M190 97 C248 97, 265 134, 319 134" />
+              <path d="M190 197 C248 197, 265 144, 319 144" />
+              <path d="M511 139 C568 139, 575 104, 630 104" />
+            </g>
+
+            <!-- Swap / Page Fault -->
+            <g class="vm-path" data-vm="swap" stroke="#b83a3a" stroke-width="2"
+              stroke-dasharray="5 3" fill="none">
+              <path d="M190 123 C248 123, 255 186, 319 186" />
+              <path d="M511 186 C565 186, 575 240, 630 240" />
+            </g>
+          </svg>
+
+          <div class="vm-caption" id="vm-caption" aria-live="polite">
+            <span class="cap-dot" id="vm-dot"></span>
+            <span id="vm-text">
+              Every memory access goes through the CPU's MMU + page tables: hot pages hit RAM in
+              nanoseconds; cold pages evicted to disk Swap trigger a slow OS page fault.
+            </span>
+          </div>
+
+          <div class="speed-strip" aria-label="Memory latency comparison">
+            <div class="speed-card">
+              <div class="speed-top">
+                <span class="speed-label">CPU Cache / TLB</span>
+                <span class="speed-num">~1–10 ns</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: 4%; background: #326a4b;"></div>
+              </div>
+            </div>
+            <div class="speed-card">
+              <div class="speed-top">
+                <span class="speed-label">Physical RAM</span>
+                <span class="speed-num">~100 ns</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: 14%; background: #2c6eb5;"></div>
+              </div>
+            </div>
+            <div class="speed-card slow">
+              <div class="speed-top">
+                <span class="speed-label">Swap on NVMe SSD</span>
+                <span class="speed-num">~100,000 ns (1,000× slower)</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: 100%; background: #b83a3a;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: IPC, PIPES & SOCKETS -->
+      <section class="section" id="ipc" aria-labelledby="heading-ipc">
+        <div class="section-head">
+          <h2 class="section-kicker" id="heading-ipc">
+            <span class="section-num">3</span>
+            Crossing the Wall: IPC, Pipes &amp; Sockets
+          </h2>
+        </div>
+        <p class="section-lead">
+          Because processes have isolated address spaces and cannot touch each other's RAM, they
+          use <strong>IPC</strong> (Inter-Process Communication): the <strong>OS kernel</strong>
+          copies bytes between them through numbered handles called
+          <strong>file descriptors (<code>fd</code>)</strong>.
+        </p>
+
+        <div class="ipc-box">
+          <svg class="ipc-svg" viewBox="0 0 840 166" role="img"
+            aria-label="Process A writes to a file descriptor, kernel buffer relays bytes, Process B reads">
+            <!-- Process A -->
+            <rect x="12" y="18" width="218" height="130" rx="12" fill="#eff5f1" stroke="#c3d9cb" />
+            <text x="26" y="40" font-size="12" font-weight="700" fill="#1f4731">Process A (PID A)</text>
+            <text x="26" y="56" font-size="10.5" fill="#58655e">Private Address Space A</text>
+            <rect x="26" y="70" width="190" height="30" rx="7" fill="#fff" stroke="#b6d2c0" />
+            <text x="36" y="89" font-size="10.5" font-family="ui-monospace, monospace" fill="#1f4731">
+              write(fd, bytes) →
+            </text>
+            <rect x="26" y="108" width="190" height="28" rx="7" fill="#dfece3" stroke="#b6d2c0" />
+            <text x="36" y="126" font-size="10" font-family="ui-monospace, monospace" fill="#1f4731">
+              fd 0/1/2 stdio · fd 3 IPC
+            </text>
+
+            <!-- Kernel Bridge -->
+            <rect x="292" y="10" width="256" height="146" rx="12" fill="#f8f3e8" stroke="#dfd1b8"
+              stroke-dasharray="5 3" />
+            <text x="420" y="31" text-anchor="middle" font-size="11.5" font-weight="700" fill="#57411e">
+              OS KERNEL (THE POST OFFICE)
+            </text>
+            <rect x="312" y="44" width="216" height="44" rx="8" fill="#fffdfa" stroke="#dfd1b8" />
+            <text x="420" y="63" text-anchor="middle" font-size="11" font-weight="700" fill="#17211c">
+              Kernel Ring Buffer (~64 KB)
+            </text>
+            <text x="420" y="78" text-anchor="middle" font-size="10" fill="#58655e">
+              Copies bytes safely across process wall
+            </text>
+            <rect x="312" y="98" width="216" height="44" rx="8" fill="#f5f3fc" stroke="#c6bae4" />
+            <text x="420" y="117" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3c2b63">
+              Backpressure &amp; Wakeup
+            </text>
+            <text x="420" y="132" text-anchor="middle" font-size="10" fill="#58655e">
+              Buffer full → pause writer · data → wake reader
+            </text>
+
+            <!-- Process B -->
+            <rect x="610" y="18" width="218" height="130" rx="12" fill="#f5f3fc" stroke="#c6bae4" />
+            <text x="624" y="40" font-size="12" font-weight="700" fill="#3c2b63">Process B (PID B)</text>
+            <text x="624" y="56" font-size="10.5" fill="#58655e">Private Address Space B</text>
+            <rect x="624" y="70" width="190" height="30" rx="7" fill="#fff" stroke="#d0c6ea" />
+            <text x="634" y="89" font-size="10.5" font-family="ui-monospace, monospace" fill="#3c2b63">
+              → read(fd) → bytes
+            </text>
+            <rect x="624" y="108" width="190" height="28" rx="7" fill="#e9e3f8" stroke="#c6bae4" />
+            <text x="634" y="126" font-size="10" font-family="ui-monospace, monospace" fill="#3c2b63">
+              EOF / disconnect on close
+            </text>
+
+            <!-- Arrows -->
+            <line x1="218" y1="84" x2="308" y2="66" stroke="#326a4b" stroke-width="2.2" />
+            <polygon points="311,65 302,63 304,71" fill="#326a4b" />
+            <line x1="528" y1="66" x2="620" y2="84" stroke="#6d52a3" stroke-width="2.2" />
+            <polygon points="623,85 616,79 614,87" fill="#6d52a3" />
+
+            <!-- Reverse dotted arrow for full-duplex sockets -->
+            <path d="M624 122 C565 130, 555 124, 530 120" stroke="#6d52a3" stroke-width="1.6"
+              stroke-dasharray="4 3" fill="none" />
+            <path d="M312 120 C275 124, 255 130, 220 122" stroke="#326a4b" stroke-width="1.6"
+              stroke-dasharray="4 3" fill="none" />
+            <polygon points="217,121 225,119 223,127" fill="#326a4b" />
+          </svg>
+
+          <div class="ipc-cards">
+            <div class="ipc-card pipe">
+              <div class="ipc-head">
+                <span class="ipc-name">Pipe</span>
+                <span class="ipc-dir">1-way →</span>
+              </div>
+              <p class="ipc-desc">
+                Simplest kernel byte stream: one write end, one read end. For two-way talk you
+                open two pipes (<code>stdin</code> + <code>stdout</code>). Like shell
+                <code>cmd1 | cmd2</code>.
+              </p>
+              <div class="ipc-example">e.g. shell pipelines (ls | grep) · subprocess stdio</div>
+            </div>
+
+            <div class="ipc-card unix">
+              <div class="ipc-head">
+                <span class="ipc-name">Unix Domain Socket</span>
+                <span class="ipc-dir">2-way ↔</span>
+              </div>
+              <p class="ipc-desc">
+                Full-duplex local socket (<code>AF_UNIX</code>) staying 100% inside kernel RAM—no
+                IP/TCP overhead. Can even pass open file descriptors across processes.
+              </p>
+              <div class="ipc-example">e.g. Docker daemon · PostgreSQL local socket</div>
+            </div>
+
+            <div class="ipc-card net">
+              <div class="ipc-head">
+                <span class="ipc-name">Network Socket (TCP)</span>
+                <span class="ipc-dir">2-way ↔</span>
+              </div>
+              <p class="ipc-desc">
+                Same <code>read</code>/<code>write</code> socket API, routed through the OS TCP/IP
+                stack via IP + Port. Works over loopback (<code>127.0.0.1</code>) or across the
+                internet.
+              </p>
+              <div class="ipc-example">e.g. HTTP server :8080 ↔ Browser</div>
+            </div>
+          </div>
+
+          <div class="shm-note">
+            <strong>Fast exception — Shared Memory (<code>shm</code> / <code>mmap</code>):</strong>
+            Instead of copying bytes through the kernel, the OS maps the <em>same</em> physical RAM
+            frames into two processes' page tables (just like Section 2's Shared Page, but writable).
+            Zero copy, but requires locks/atomics so the two processes don't race.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <a href="../">← All educational guides</a>
+      <a href="../v8/">Next: V8 &amp; Node.js Memory →</a>
+    </footer>
+
+    <script>
+      const CAPTIONS = {
+        all: {
+          color: '#326a4b',
+          text: 'Every memory access goes through the CPU MMU + page tables: hot pages hit RAM ' +
+            'in nanoseconds; cold pages evicted to disk Swap trigger a slow OS page fault.',
+        },
+        hit: {
+          color: '#326a4b',
+          text: 'RAM Hit: Both processes use virtual page VA #1, yet the page tables route them ' +
+            'to completely different physical RAM frames (0x04 vs 0x11).',
+        },
+        shared: {
+          color: '#2c6eb5',
+          text: 'Shared Page: Read-only code (like shared libraries or a program binary) is loaded ' +
+            'into RAM once (Frame 0x09) and mapped into both processes to save physical memory.',
+        },
+        swap: {
+          color: '#b83a3a',
+          text: 'Swap / Page Fault: A cold page was evicted to disk. Reading it triggers a ' +
+            'hardware fault — the OS pauses the thread, reads SSD slot #42 into RAM, then resumes.',
+        },
+      };
+
+      const buttons = [...document.querySelectorAll('.mode-btn')];
+      const groups = [...document.querySelectorAll('.vm-path')];
+      const dot = document.getElementById('vm-dot');
+      const text = document.getElementById('vm-text');
+
+      // Highlight one virtual-to-physical translation scenario in the SVG.
+      function setMode(mode) {
+        for (const button of buttons) {
+          button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+        }
+        const all = mode === 'all';
+        for (const group of groups) {
+          const match = group.dataset.vm === mode;
+          group.classList.toggle('hot', !all && match);
+          group.classList.toggle('dim', !all && !match);
+        }
+        dot.style.background = CAPTIONS[mode].color;
+        text.textContent = CAPTIONS[mode].text;
+      }
+
+      for (const button of buttons) {
+        button.addEventListener('click', () => setMode(button.dataset.mode));
+      }
+    </script>
+  </body>
+</html>

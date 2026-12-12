@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-BK6NH2Z2HE"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('js', new Date());
+      gtag('config', 'G-BK6NH2Z2HE');
+    </script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A visual guide to V8 and Node.js memory: generational heap spaces, external buffers, RSS vs VSZ, GC swap thrashing, and spawn vs fork vs worker_threads.">
+    <meta property="og:title" content="V8 & Node.js Memory — Petko Minkov">
+    <meta property="og:description" content="Where V8's managed heap and native C++ memory live inside an OS process, why swap freezes GC, and how Node isolates work.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://pminkov.github.io/edu/v8/">
+    <title>V8 &amp; Node.js Memory — Petko Minkov</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --page-bg: #f4f0e7;
+        --plate-bg: #faf9f5;
+        --plate-border: #ddd8cc;
+        --plate-dot: rgba(27, 42, 34, 0.08);
+        --rule: #e7e3da;
+        --ink: #17211c;
+        --muted: #58655e;
+        --faint: #7a867f;
+
+        --dark-top: #1e3227;
+        --dark-bottom: #15241c;
+        --dark-border: #2c4738;
+        --dark-ink: #f4faf6;
+        --dark-muted: #bdd8c8;
+
+        --sage-bg: #eff5f1;
+        --sage-border: #c3d9cb;
+        --sage-ink: #1f4731;
+        --sage-line: #326a4b;
+
+        --purple-bg: #f5f3fc;
+        --purple-border: #c6bae4;
+        --purple-ink: #3c2b63;
+
+        --danger-bg: #fdf2f2;
+        --danger-border: #e7c2c2;
+        --danger-ink: #842a2a;
+
+        font: 14px/1.45 var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      * { box-sizing: border-box; }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        padding: 20px 16px 48px;
+        background:
+          radial-gradient(circle at 84% 4%, rgba(50, 106, 75, 0.07), transparent 28rem),
+          var(--page-bg);
+        color: var(--ink);
+      }
+
+      h1, h2, h3, p { margin: 0; }
+      code { font-family: var(--mono); font-size: 0.9em; }
+
+      :focus-visible {
+        outline: 2px solid var(--sage-line);
+        outline-offset: 2px;
+      }
+
+      /* Top breadcrumb bar */
+      .site-bar {
+        max-width: 940px;
+        margin: 0 auto 14px;
+        padding: 0 4px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .breadcrumbs {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+
+      .breadcrumbs a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+
+      .breadcrumbs a:hover {
+        color: var(--sage-ink);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      .breadcrumbs [aria-hidden] { color: #b7b1a5; }
+      .breadcrumbs [aria-current] { color: var(--ink); }
+
+      .plate {
+        max-width: 940px;
+        margin-inline: auto;
+        padding: 26px 28px 30px;
+        border: 1px solid var(--plate-border);
+        border-radius: 18px;
+        background:
+          radial-gradient(circle, var(--plate-dot) 1px, transparent 1px) 0 0 / 18px 18px,
+          var(--plate-bg);
+        box-shadow:
+          0 1px 2px rgba(20, 28, 24, 0.04),
+          0 14px 36px -18px rgba(20, 28, 24, 0.14);
+      }
+
+      /* Header */
+      .plate-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        padding-bottom: 14px;
+        margin-bottom: 22px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .title-group {
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .sep { color: #c5c0b6; }
+      .subtitle { font-size: 13.5px; color: var(--muted); font-weight: 500; }
+
+      .toc-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .toc-pill {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+        background: #fff;
+        border: 1px solid var(--plate-border);
+        border-radius: 999px;
+        padding: 3px 9px;
+        text-decoration: none;
+        transition: border-color 140ms, color 140ms;
+      }
+
+      .toc-pill:hover { border-color: var(--sage-line); color: var(--ink); }
+
+      /* Sections */
+      .section {
+        margin-bottom: 28px;
+        scroll-margin-top: 20px;
+      }
+
+      .section:last-child { margin-bottom: 0; }
+
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .section-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--faint);
+      }
+
+      .section-num {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        background: var(--dark-top);
+        color: #fff;
+        font-size: 11px;
+        display: inline-grid;
+        place-items: center;
+        letter-spacing: 0;
+      }
+
+      .section-lead {
+        font-size: 12.5px;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+
+      .section-lead a {
+        color: var(--sage-ink);
+        font-weight: 600;
+        text-underline-offset: 2px;
+      }
+
+      /* V8 inside the OS Process */
+      .v8-shell {
+        background: linear-gradient(180deg, var(--dark-top), var(--dark-bottom));
+        border: 1px solid var(--dark-border);
+        border-radius: 15px;
+        padding: 16px;
+        color: var(--dark-ink);
+      }
+
+      .v8-shell-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 13px;
+      }
+
+      .v8-shell-title {
+        font-size: 13.5px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #4ade80;
+        box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.2);
+      }
+
+      .v8-tag {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--dark-muted);
+        background: rgba(255, 255, 255, 0.09);
+        padding: 3px 9px;
+        border-radius: 6px;
+      }
+
+      .v8-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+        gap: 12px;
+      }
+
+      .v8-panel {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .panel-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: var(--dark-muted);
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .heap-zones {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .zone {
+        border-radius: 9px;
+        padding: 9px 10px;
+        font-size: 11.5px;
+        line-height: 1.38;
+      }
+
+      .zone-young {
+        background: rgba(74, 222, 128, 0.14);
+        border: 1px solid rgba(74, 222, 128, 0.34);
+      }
+
+      .zone-old {
+        background: rgba(242, 204, 96, 0.14);
+        border: 1px solid rgba(242, 204, 96, 0.34);
+      }
+
+      .zone-code {
+        background: rgba(165, 214, 255, 0.13);
+        border: 1px solid rgba(165, 214, 255, 0.32);
+      }
+
+      .zone-large {
+        background: rgba(210, 168, 255, 0.13);
+        border: 1px solid rgba(210, 168, 255, 0.32);
+      }
+
+      .zone-name {
+        font-weight: 700;
+        font-size: 12px;
+        margin-bottom: 2px;
+        color: #fff;
+      }
+
+      .zone-sub { color: #d5e6dc; }
+
+      .native-item {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        border-radius: 9px;
+        padding: 8px 10px;
+        font-size: 11.5px;
+        color: #d5e6dc;
+        line-height: 1.38;
+      }
+
+      .native-item strong { color: #fff; }
+
+      /* Rules */
+      .v8-rules {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .rule-card {
+        background: #fff;
+        border: 1px solid var(--plate-border);
+        border-radius: 11px;
+        padding: 12px 14px;
+      }
+
+      .rule-card.warn {
+        background: var(--danger-bg);
+        border-color: var(--danger-border);
+      }
+
+      .rule-head {
+        font-size: 12.5px;
+        font-weight: 700;
+        margin-bottom: 5px;
+        color: var(--ink);
+      }
+
+      .rule-card.warn .rule-head { color: var(--danger-ink); }
+
+      .rule-body {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.42;
+      }
+
+      /* Multi-process vs threads */
+      .tie-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+
+      .tie-card {
+        background: #fff;
+        border: 1px solid var(--plate-border);
+        border-radius: 11px;
+        padding: 12px 14px;
+      }
+
+      .tie-card.fork {
+        background: var(--purple-bg);
+        border-color: var(--purple-border);
+      }
+
+      .tie-title {
+        font-size: 12.5px;
+        font-weight: 700;
+        margin-bottom: 5px;
+      }
+
+      .tie-body {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.42;
+      }
+
+      .page-footer {
+        max-width: 940px;
+        margin: 18px auto 0;
+        padding: 0 4px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+
+      .page-footer a {
+        color: var(--sage-ink);
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .page-footer a:hover {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      @media (max-width: 780px) {
+        .v8-grid,
+        .heap-zones,
+        .v8-rules,
+        .tie-grid {
+          grid-template-columns: 1fr;
+        }
+        .plate { padding: 18px 16px 22px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .toc-pill { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-bar">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../../">Home</a>
+        <span aria-hidden="true">/</span>
+        <a href="../">Edu</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">V8 &amp; Node.js Memory</span>
+      </nav>
+    </header>
+
+    <main class="plate">
+      <header class="plate-head">
+        <div class="title-group">
+          <h1 class="brand">V8 &amp; Node.js</h1>
+          <span class="sep">/</span>
+          <span class="subtitle">Managed Heap, Garbage Collection, RSS &amp; Isolation</span>
+        </div>
+        <nav class="toc-pills" aria-label="Sections">
+          <a class="toc-pill" href="#heap-layout">1. V8 in RAM</a>
+          <a class="toc-pill" href="#gc-and-rss">2. RSS, GC &amp; Swap</a>
+          <a class="toc-pill" href="#isolation">3. Processes vs Threads</a>
+        </nav>
+      </header>
+
+      <!-- SECTION 1 -->
+      <section class="section" id="heap-layout" aria-labelledby="heading-heap">
+        <div class="section-head">
+          <h2 class="section-kicker" id="heading-heap">
+            <span class="section-num">1</span>
+            Where V8 Lives Inside an OS Process
+          </h2>
+        </div>
+        <p class="section-lead">
+          V8 is a C++ runtime inside the <code>node</code> OS process. It requests large virtual
+          regions from the OS via <code>mmap</code> (see
+          <a href="../processes/">Processes, Virtual Memory &amp; IPC</a>), then runs its own
+          allocator and garbage collector inside them.
+        </p>
+
+        <div class="v8-shell">
+          <div class="v8-shell-head">
+            <span class="v8-shell-title">
+              <span class="live-dot"></span>
+              One OS Process (<code>node</code>) = One Virtual Address Space
+            </span>
+            <span class="v8-tag">RSS = real RAM currently resident</span>
+          </div>
+
+          <div class="v8-grid">
+            <div class="v8-panel">
+              <div class="panel-title">
+                <span>V8 Managed Heap (inside 4 GB pointer-compression cage)</span>
+                <span>GC-managed</span>
+              </div>
+              <div class="heap-zones">
+                <div class="zone zone-young">
+                  <div class="zone-name">New Space (Young Gen)</div>
+                  <div class="zone-sub">
+                    Small (~1–64 MB). Super fast allocation. Short-lived objects die quickly here
+                    via <em>Scavenger</em> GC.
+                  </div>
+                </div>
+                <div class="zone zone-old">
+                  <div class="zone-name">Old Space (Old Gen)</div>
+                  <div class="zone-sub">
+                    Long-lived objects promoted here. Cleaned by <em>Mark-Sweep-Compact</em> GC
+                    (default cap ~2–4 GB).
+                  </div>
+                </div>
+                <div class="zone zone-code">
+                  <div class="zone-name">Code Space (JIT)</div>
+                  <div class="zone-sub">
+                    Hot JS compiled to native CPU instructions in <code>mmap</code> pages flipped
+                    writable → executable (<code>W^X</code>).
+                  </div>
+                </div>
+                <div class="zone zone-large">
+                  <div class="zone-name">Large Object Space</div>
+                  <div class="zone-sub">
+                    Huge strings/arrays placed in their own pages so GC never copies them.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="v8-panel">
+              <div class="panel-title">
+                <span>Outside V8 Heap (Same OS Process)</span>
+                <span>C++ / OS</span>
+              </div>
+              <div class="native-item">
+                <strong>C++ Stack &amp; Heap</strong> — Node internals, <code>libuv</code> I/O
+                handles, and call stack frames.
+              </div>
+              <div class="native-item">
+                <strong>External Memory (<code>Buffer</code> / <code>ArrayBuffer</code>)</strong> —
+                Raw bytes allocated via C++ <code>malloc</code>/<code>mmap</code> (not counted in
+                V8's <code>heapUsed</code>, still counts toward OS RSS!).
+              </div>
+              <div class="native-item">
+                <strong>Native Addons (Rust / C++ N-API)</strong> — Compiled bindings (tree-sitter,
+                SQLite, image codecs) share this address space. A native segfault kills the whole
+                process.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2 -->
+      <section class="section" id="gc-and-rss" aria-labelledby="heading-gc">
+        <div class="section-head">
+          <h2 class="section-kicker" id="heading-gc">
+            <span class="section-num">2</span>
+            RSS, Garbage Collection &amp; Swap
+          </h2>
+        </div>
+        <p class="section-lead">
+          Because V8 manages its own heap on top of OS virtual memory, what you see in Activity
+          Monitor or <code>process.memoryUsage()</code> often surprises developers.
+        </p>
+
+        <div class="v8-rules">
+          <div class="rule-card">
+            <div class="rule-head">Virtual vs. RSS in Activity Monitor</div>
+            <p class="rule-body">
+              V8 reserves a big virtual cage upfront, so <code>VSZ</code> looks huge. Look at
+              <strong>RSS</strong> (Resident Set Size) for actual physical RAM in use.
+            </p>
+          </div>
+
+          <div class="rule-card warn">
+            <div class="rule-head">Why Swap + V8 GC = Freeze</div>
+            <p class="rule-body">
+              A full GC walks every live object in Old Space. If those pages were swapped to disk,
+              GC triggers thousands of page faults in a row — classic <strong>swap thrashing</strong>.
+            </p>
+          </div>
+
+          <div class="rule-card">
+            <div class="rule-head">GC doesn't always shrink RSS immediately</div>
+            <p class="rule-body">
+              V8 keeps freed heap pages warm for future allocations and releases pages back to the
+              OS lazily when memory stays quiet.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3 -->
+      <section class="section" id="isolation" aria-labelledby="heading-isolation">
+        <div class="section-head">
+          <h2 class="section-kicker" id="heading-isolation">
+            <span class="section-num">3</span>
+            Scaling Out: Processes vs. Worker Threads
+          </h2>
+        </div>
+        <p class="section-lead">
+          Each V8 isolate runs a single JavaScript event loop and garbage collector. When you need
+          parallelism or crash isolation in Node.js, you choose how much OS state to share.
+        </p>
+
+        <div class="tie-grid">
+          <div class="tie-card">
+            <div class="tie-title"><code>child_process.spawn()</code></div>
+            <p class="tie-body">
+              <strong>Separate OS process + 3 Pipes</strong> (<code>stdin</code>,
+              <code>stdout</code>, <code>stderr</code>). Runs any external binary and streams bytes
+              in and out.
+            </p>
+          </div>
+
+          <div class="tie-card fork">
+            <div class="tie-title"><code>child_process.fork()</code></div>
+            <p class="tie-body">
+              <strong>2 OS processes · 2 V8 isolates + Unix Socket IPC.</strong> Launches a new Node
+              process with separate GC &amp; crash isolation; OS still shares read-only
+              <code>node</code> binary RAM pages.
+            </p>
+          </div>
+
+          <div class="tie-card">
+            <div class="tie-title"><code>worker_threads</code></div>
+            <p class="tie-body">
+              <strong>1 OS process · 1 address space · 2 V8 isolates.</strong> Lighter startup and
+              can share RAM via <code>SharedArrayBuffer</code>, but a native addon crash kills the
+              whole process.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <a href="../">← All educational guides</a>
+      <a href="../processes/">Processes, Virtual Memory &amp; IPC →</a>
+    </footer>
+  </body>
+</html>
